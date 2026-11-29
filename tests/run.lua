@@ -1521,16 +1521,16 @@ end)
 -- Karma, with the two lists as its views (#17, the owner: "Kudos is good karma, Shame is bad karma").
 test("the Karma page: Shame and Kudos as two views of one tab, on the right; Marked has none", function()
     local GK = bootUI()
-    eq(#GK.LedgerPages, 7)
+    eq(#GK.LedgerPages, 6)
     local order = {}
     for i, page in ipairs(GK.LedgerPages) do order[i] = page.name end
-    eq(table.concat(order, "|"), "Kill orders|Leaderboard|Death Note|Grudges|News|You|Karma")
-    local page = GK.LedgerPages[7]
+    eq(table.concat(order, "|"), "Kill orders|Guild|Death Note|Grudges|You|Karma")
+    local page = GK.LedgerPages[6]
     eq(page.side, "right")
     eq(page.sortable, true)
     eq(#page.headings, 2)
     eq(page.headings[1][1], "Player")
-    for i = 1, 6 do eq(GK.LedgerPages[i].side, nil) end
+    for i = 1, 5 do eq(GK.LedgerPages[i].side, nil) end
     -- the views: Shame first, each its own list, button and line
     local links = page.links()
     eq(links[1].text .. "|" .. links[2].text, "Shame|Kudos")
@@ -1561,11 +1561,11 @@ test("GK.OpenNotes opens the page of the list", function()
     GK.OpenNotes("kos")
     eq(W2.opened, 1, "Marked went on 2026-11-22: the kill orders page, as for any unknown list")
     GK.OpenNotes("kudos")
-    eq(W2.opened, 7, "Karma")
-    eq(GK.LedgerPages[7].getView(), "kudos", "...on the Kudos view")
+    eq(W2.opened, 6, "Karma")
+    eq(GK.LedgerPages[6].getView(), "kudos", "...on the Kudos view")
     GK.OpenNotes("watch")
-    eq(W2.opened, 7)
-    eq(GK.LedgerPages[7].getView(), "watch", "...and on Shame")
+    eq(W2.opened, 6)
+    eq(GK.LedgerPages[6].getView(), "watch", "...and on Shame")
     GK.OpenNotes("names")
     eq(W2.opened, 1, "the nice names' page is gone: the kill orders page, as for any unknown list")
     GK.OpenNotes("somewhere")
@@ -1584,10 +1584,10 @@ test("/grudge shame and /grudge watch open the same page", function()
     local GK = bootUI()
     local W2 = require("wow_mock")
     GK.RunNotesCommand("shame", "")
-    eq(W2.opened, 7)
+    eq(W2.opened, 6)
     GK.RunNotesCommand("kudos", "")
     GK.RunNotesCommand("watch", "")
-    eq(W2.opened, 7)
+    eq(W2.opened, 6)
     eq(GK.ParseNotesCommand("shame", "Gank Ster", nil, function() return false end).list, "watch")
 end)
 
@@ -1620,8 +1620,8 @@ test("the page's rows: newest first, with tags, the newest note, the score and m
     local rows = GK.NotesItems("watch")
     eq(#rows, 2)
     eq(rows[1].name, "Older Foe", "the newest news first")
-    eq(GK.LedgerPages[7].linksTail(), "2 players", "Karma on Shame: how many")
-    eq(#GK.LedgerPages[7].items(), 2)
+    eq(GK.LedgerPages[6].linksTail(), "2 players", "Karma on Shame: how many")
+    eq(#GK.LedgerPages[6].items(), 2)
 end)
 
 test("a noted player's card: title, who put them where, the notes with their votes, the score", function()
@@ -1945,13 +1945,13 @@ test("/grudge: our subcommands act, everything else is Core's, and the help grow
     eq(GK.MyMark(NICE), nil)
     W.units.target = nil
     slash("notes")
-    eq(W2.opened, 7, "Karma on Shame: Marked, which it opened, went on 2026-11-22")
-    eq(GK.LedgerPages[7].getView(), "watch")
+    eq(W2.opened, 6, "Karma on Shame: Marked, which it opened, went on 2026-11-22")
+    eq(GK.LedgerPages[6].getView(), "watch")
     slash("kudos")
-    eq(W2.opened, 7)
-    eq(GK.LedgerPages[7].getView(), "kudos")
+    eq(W2.opened, 6)
+    eq(GK.LedgerPages[6].getView(), "kudos")
     slash("watch Nina Nice")
-    eq(GK.LedgerPages[7].getView(), "kudos", "with a name, watch adds: the page stays as it was")
+    eq(GK.LedgerPages[6].getView(), "kudos", "with a name, watch adds: the page stays as it was")
     eq(GK.MyMark(NICE), "watch")
     slash("note")
     assert(W.printed[#W.printed]:find("Usage: /grudge note"), W.printed[#W.printed])
@@ -2772,6 +2772,173 @@ test("fulfilled lately: an order we only came to hear was closed is one, with no
     local z = GK.Store().orders[KARI .. "#109"]
     eq(z.late, true)
     eq(#GK.FulfilledLately(), 2)
+end)
+
+-- ---------------------------------------------------------------------------
+-- The ledger's pages (UI/Window.lua), loaded for real over Guild.lua and Profile.lua: their rows, views and links,
+-- with no frame built. Leaderboard and News became one Guild tab on 2026-11-29, and the Kill orders row went from
+-- All / Bounties / Mine to Guild / Mine / Done (#16).
+-- ---------------------------------------------------------------------------
+--- bootOrders with Profile.lua and Window.lua loaded; GK.OpenWindow records the tab it is asked for, as the
+--- window itself needs frames.
+local function bootLedger()
+    local GK, LIB, letters = bootOrders()
+    _G.UnitClass = function() return "Warrior", "WARRIOR" end
+    _G.UnitRace = function() return "Human", "Human" end
+    _G.UnitLevel = function() return 60 end
+    _G.UnitSex = function() return 2 end
+    GK.Ago = function() return "3 days ago" end                  -- Letters.lua's, not loaded here
+    GK.OnLook = GK.OnLook or function() end
+    GK.Seen = function() return nil end                          -- Sightings.lua's: nobody in sight
+    GK.FaceOf = function() return {} end
+    for _, file in ipairs({ "UI/Profile.lua", "UI/Window.lua" }) do
+        assert(loadfile(W.dir .. file))("Grudgekeeper", GK)
+    end
+    GK.opened = {}
+    GK.OpenWindow = function(page) GK.opened[#GK.opened + 1] = page end
+    return GK, LIB, letters
+end
+
+local function page(GK, name)
+    for i, def in ipairs(GK.LedgerPages) do
+        if def.name == name then return def, i end
+    end
+end
+
+local function linkTexts(def)
+    local out = {}
+    for i, l in ipairs(def.links()) do out[i] = l.text .. (l.on and "*" or "") end
+    return table.concat(out, "|")
+end
+
+-- fails without #16: the tabs were Kill orders|Leaderboard|Death Note|Grudges|News|You
+test("ledger: Guild is the second tab, with This week, All time and News; no Leaderboard or News tab", function()
+    local GK = bootLedger()
+    local names = {}
+    for i, def in ipairs(GK.LedgerPages) do names[i] = def.name end
+    eq(table.concat(names, "|"), "Kill orders|Guild|Death Note|Grudges|You")
+    local guild = GK.LedgerPages[2]
+    eq(linkTexts(guild), "This week*|All time|News", "the week first")
+    eq(guild.headings()[6][1], "Points", "the board's headings on the week")
+    guild.links()[3].click()
+    eq(linkTexts(guild), "This week|All time|News*")
+    eq(guild.headings()[1][1], "What happened")
+    eq(guild.onlyMine(), true, "News keeps its Only mine")
+    eq(guild.linksTail(), "", "resets in: the week's alone")
+    guild.links()[2].click()
+    eq(guild.onlyMine(), false, "the board has none")
+    eq(guild.linksTail(), "")
+end)
+
+test("ledger: the Guild tab's board keeps you past the top 25, and its News stops at 25", function()
+    local GK = bootLedger()
+    local guild = GK.LedgerPages[2]
+    local board = GK.Store().board
+    for i = 1, 30 do board["Guildie" .. i] = { p = 100 - i, k = 1, d = 0, total = 100 - i, w = GK.Week(), t = time() } end
+    for i = 1, 30 do GK.Store().feed[i] = { t = time() - i, who = KARI, kind = "K", n = "Foe" .. i .. "-Realm", p = 1 } end
+    guild.setView("all")
+    local items = guild.items()
+    local sorted = GK.SortItems(items, guild)
+    eq(#items, 26, "the top 25 and you")
+    eq(sorted[26].mine, true, "you, last, at your own place")
+    eq(#sorted, #items, "the board is not cut by the News's max")
+    guild.setView("news")
+    local news, all = GK.SortItems((guild.items()), guild)
+    eq(#news, 25)
+    eq(all, 30)
+end)
+
+-- fails without #16: the links were All*|Bounties|Mine
+test("ledger: the Kill orders row is Guild, Mine, Done; an order without gold is under Guild", function()
+    local GK = bootLedger()
+    local o = kariOrders(GK, "Aaa", "Bbb")
+    o.Bbb.reward, o.Bbb.pot = 0, nil
+    local orders = page(GK, "Kill orders")
+    eq(linkTexts(orders), "Guild*|Mine|Done")
+    eq(#orders.items(), 2, "with gold and without, one list")
+    eq(orders.foot(), nil, "Guild has no footnote")
+    orders.links()[3].click()
+    eq(linkTexts(orders), "Guild|Mine|Done*")
+end)
+
+-- fails without #16: there was no Done, and the News's Kill orders view went back a day
+test("ledger: Done is what the guild got in the last week, the latest first, with who, where and when", function()
+    local GK = bootLedger()
+    local o = kariOrders(GK, "Aaa", "Bbb", "Ccc", "Ddd")
+    for id = 101, 103 do
+        GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, id, "Hillsbrad Foothills", ""), "GUILD", EDVARD)
+    end
+    o.Aaa.doneAt = time() - 3 * 86400                -- in the week
+    o.Bbb.doneAt = time() - 8 * 86400                -- a closed order kept, past the week
+    o.Ccc.doneAt, o.Ccc.doneBy = time() - 3600, ME   -- yours, and the latest
+    local orders = page(GK, "Kill orders")
+    orders.setView("done")
+    local items = orders.items()
+    eq(#items, 2, "Ddd is open, Bbb older than a week")
+    eq(items[1].key, "d:" .. o.Ccc.key, "the latest first")
+    eq(items[1].sub, "you got them - Hillsbrad Foothills - 3 days ago")
+    eq(items[1].own, true)
+    eq(items[2].name, "Aaa")
+    eq(items[2].sub, "Edvard got them - Hillsbrad Foothills - 3 days ago")
+    eq(items[2].right, GK.Coins(2000), "the bounty at the right")
+    eq(orders.foot(), "Kill orders the guild got in the last week. The open ones are under Guild.")
+    o.Aaa.reward = 0
+    eq(orders.items()[2].right, "", "no gold: nothing there, not \"honour\"")
+end)
+
+test("ledger: a Done row's card says when, who got them, the bounty, the order and its pot", function()
+    local GK = bootLedger()
+    local o = kariOrders(GK, "Aaa").Aaa
+    o.note = "Camped the flight master"
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", ""), "GUILD", EDVARD)
+    o.doneAt, o.helpers = time() - 2 * 3600, { "Pølse Hans" }
+    o.pot = { [NICE] = 3000 }
+    local orders = page(GK, "Kill orders")
+    orders.setView("done")
+    local d = GK.CardForSpec(orders.items()[1].select)
+    local rich = d.rich
+    eq(rich.kicker, "Done - 2 h ago")
+    eq(rich.sub, "Got by Edvard")
+    assert(rich.info:find("Hillsbrad Foothills", 1, true), "the zone after level, race and class: " .. rich.info)
+    eq(#rich.tiles, 3)
+    eq(rich.tiles[1][2] .. "|" .. rich.tiles[2][2] .. "|" .. rich.tiles[3][2], "Bounty|Got|Helped")
+    eq(rich.tiles[1][1], GK.Coins(5000))
+    eq(rich.tiles[1][3], "from 2 guildies")
+    eq(rich.tiles[2][1], "2h")
+    eq(rich.tiles[3][1], "1", "one with the killing blow")
+    eq(rich.sections[1].head, "The order")
+    eq(rich.sections[1].rows[1][1], "Posted by")
+    eq(rich.sections[1].rows[2][2], "Camped the flight master")
+    eq(rich.sections[2].head, "The pot")
+    eq(#rich.sections, 2, "no History on it")
+    -- the same order from anywhere else keeps the closed order's card
+    local other = GK.CardForSpec({ kind = "poster", order = o, t = { key = o.n } })
+    eq(other.rich.kicker, "Order fulfilled")
+end)
+
+-- fails without #16: the guild window's line opened the News page by name, and a got order pinned its card over Guild
+test("ledger: Leaderboard, News and a got order land on what they became", function()
+    local GK = bootLedger()
+    local guild, gi = page(GK, "Guild")
+    local orders = page(GK, "Kill orders")
+    GK.OpenLedgerPage("News")
+    eq(GK.opened[#GK.opened], gi)
+    eq(guild.getView(), "news")
+    GK.OpenLedgerView("Guild", "board")
+    eq(guild.getView(), "week", "from News, the board opens on the week")
+    guild.setView("all")
+    GK.OpenLedgerPage("Leaderboard")
+    eq(guild.getView(), "all", "on the board already: as it was")
+    GK.OpenLedgerView("News", "orders")
+    eq(GK.opened[#GK.opened], 1)
+    eq(linkTexts(orders), "Guild|Mine|Done*")
+    local o = kariOrders(GK, "Aaa", "Bbb")
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", ""), "GUILD", EDVARD)
+    GK.OpenOrder(o.Bbb.key)
+    eq(linkTexts(orders), "Guild*|Mine|Done", "an open order: under Guild")
+    GK.OpenOrder(o.Aaa.key)
+    eq(linkTexts(orders), "Guild|Mine|Done*", "got this week: under Done")
+    eq(GK.opened[#GK.opened], 1)
 end)
 
 -- An order kept the level its target had when it was posted, for its seven days, while they levelled:

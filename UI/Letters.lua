@@ -293,7 +293,7 @@ local NEWS_WORDS = {
         "I've started writing down assists. Help a groupmate bring someone down, and part of the blood is yours.",
         "",
         "Avenging a fallen guildie pays when you come back for the killer - not in the fight where they fell.",
-    }, "seal_red", "Leaderboard", function() GK.OpenWindow(2) end },
+    }, "seal_red", "Leaderboard", function() GK.OpenLedgerView("Guild", "board") end },
     ["1.5.0"] = { "Eyes on them", {
         "Put an enemy in your Death Note, and I'll tell you when they come near. You'll know them by the eye over their head.",
         "",
@@ -322,7 +322,7 @@ local NEWS_WORDS = {
         "Every kill spree has a fanfare of its own now, and when you earn a new title, the whole guild hears it.",
         "",
         "I've added rungs to the ladder as well. The last ones are further off than they were - you'll have to earn them.",
-    }, "seal_red", "Leaderboard", function() GK.OpenLedgerPage("Leaderboard") end },
+    }, "seal_red", "Leaderboard", function() GK.OpenLedgerView("Guild", "board") end },
     -- From 1.12.0 an update's letter opens its patch notes (GK.OpenPatchNotes, below) in place of a scroll: these
     -- words stand only where a scroll is drawn anyway (a picture of it, a test).
     ["1.12.0"] = { "Patch notes", {
@@ -782,7 +782,7 @@ local function NoteContent(L)
             closing = nil                                -- what he says last goes with the title
         end
         p[#p + 1] = stand
-        action = { "Leaderboard", function() GK.OpenWindow(2) end }
+        action = { "Leaderboard", function() GK.OpenLedgerView("Guild", "board") end }
         return L.title and ("Rise, " .. L.title) or "Blood drawn", p, closing, "seal_red", false, action
     elseif L.kind == "slain" then
         -- the name alone: the portrait and its badge say what they are, and "Gærd Balle, a level 27 Troll

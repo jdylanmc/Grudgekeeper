@@ -1706,7 +1706,7 @@ SlashCmdList.GRUDGEKEEPER = function(msg)
     elseif cmd == "orders" or cmd == "hitlist" then
         GK.OpenWindow(1)
     elseif cmd == "board" or cmd == "leaderboard" then
-        GK.OpenWindow(2)
+        GK.OpenLedgerView("Guild", "board")
     elseif cmd == "post" then
         GK.PostOnTarget()
     elseif cmd == "letters" or cmd == "read" then

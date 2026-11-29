@@ -563,7 +563,7 @@ function GK.RecordCard(key, unit)
     if not me and r.t and time() - r.t > QUIET_FOR then
         lines[#lines + 1] = ("Last heard from %s."):format(GK.Ago(r.t))
     end
-    d.buttons[1] = { "Leaderboard", function() GK.OpenWindow(2) end }
+    d.buttons[1] = { "Leaderboard", function() GK.OpenLedgerView("Guild", "board") end }
     return d
 end
 

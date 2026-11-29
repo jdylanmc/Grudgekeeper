@@ -246,7 +246,7 @@ local ACTIONS = {
         Hear("Kari", "G", 1, "K", v.key, v.c, v.r, v.l, GK.Zone(), now - 25 * 60, guild, 2, 6)
         Hear("Edvard", "G", 1, "D", w.key, w.c, w.r, w.l, GK.Zone(), now - 50 * 60, guild, 1)
         Hear("Kari", "V", 1, w.key, w.c, w.r, w.l, guild, 3, 1)
-        GK.OpenLedgerPage("News")
+        GK.OpenLedgerView("Guild", "news")
         Say(("Kari and Edvard answered your login: two fights you missed, in the News%s."):format(
             watched and " and on Versus" or ""))
     end },

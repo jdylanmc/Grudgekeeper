@@ -460,7 +460,7 @@ local function BuildYou()
     SubHead(p, 9, -186, w, "LATELY")
     you.news = {}
     for i = 1, NEWS do
-        local row = ClickRow(p, NEWS_H, function() GK.OpenLedgerPage("News") end)
+        local row = ClickRow(p, NEWS_H, function() GK.OpenLedgerView("Guild", "news") end)
         row:SetPoint("TOPLEFT", 9, -203 - (i - 1) * NEWS_H)
         row:SetWidth(w)
         row.when = Text(row, GK.FADED, GK.TEXT_FONT, 10, "RIGHT")
