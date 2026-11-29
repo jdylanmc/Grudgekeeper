@@ -132,6 +132,12 @@ function M.boot(opts)
     env.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
     env.IsInGuild = function() return M.inGuild end
     env.UnitFactionGroup = function() return opts.faction or "Alliance" end
+    -- each character its own GUID, or opts.guid: a rename keeps it (Alts.lua, #25). Set at every boot, so one
+    -- test's stand-in (bootKills) doesn't reach the next.
+    env.UnitGUID = function(unit)
+        if unit == "player" then return opts.guid or ("Player-1-" .. M.me:gsub("[^%w]", "")) end
+        return nil
+    end
     env.InCombatLockdown = function() return false end      -- always there in the game
     env.print = function(...)
         local parts = {}

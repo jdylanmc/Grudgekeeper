@@ -1694,6 +1694,7 @@ local function Help()
     print("  /grudge rank  - show a sample new-title splash and toast (or: rank nemesis, rank all)")
     print("  /grudge options  - open the settings")
     print("  /grudge guild  - officers: track an enemy guild by its name")
+    print("  /grudge renamed <old name>  - this character was renamed: bring its old record and grudges over")
 end
 
 SLASH_GRUDGEKEEPER1 = "/grudge"
@@ -1730,6 +1731,21 @@ SlashCmdList.GRUDGEKEEPER = function(msg)
         -- Not "watch": that is the Shame list's word (NotesUI.lua)
         if GK.CanWatchGuild() then GK.OpenPicker("guild")
         else print(TAG .. ": only an officer or the guild master can track a guild.") end
+    elseif cmd == "renamed" or cmd:match("^renamed ") then
+        -- a character renamed before its GUID was kept: its old name's record by hand (Alts.lua, #25)
+        local old = strtrim(strtrim(msg or ""):sub(8))
+        local key = old ~= "" and GK.PlayerKey(old) or nil
+        if not key then
+            print(TAG .. ": write the character's old name after it: /grudge renamed Old Name")
+        else
+            local ok, why = GK.TakeOverRenamed(key)
+            if ok then
+                if GK.SendBoard then GK.SendBoard() end
+                print(("%s: %s's record and grudges are this character's now."):format(TAG, GK.Show(key)))
+            else
+                print(("%s: couldn't bring %s over - %s"):format(TAG, old, why or ""))
+            end
+        end
     elseif cmd == "owe" or cmd:match("^owe ") then
         -- the test panel's debt to a name and money you give, written in full at a mailbox (Debug.lua)
         if GK.TestOwe then GK.TestOwe(strtrim(msg or ""):sub(4)) else Help() end

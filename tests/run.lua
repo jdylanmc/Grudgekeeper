@@ -5240,8 +5240,9 @@ end)
 -- Alt sync: the roster, each character's copy of its grudges, removal notes, the nudge (Core/Alts.lua)
 -- ---------------------------------------------------------------------------
 -- One account, many characters: a boot hands its saved tables on to the next.
-local function altBoot(name, prev, faction)      -- prev: { db = the account's, char = this character's, if it played }
-    local GK = boot({ me = name .. "-Realm", faction = faction, db = prev and prev.db, char = prev and prev.char })
+local function altBoot(name, prev, faction, guid) -- prev: { db = the account's, char = this character's, if it played }
+    local GK = boot({ me = name .. "-Realm", faction = faction, db = prev and prev.db, char = prev and prev.char,
+        guid = guid })
     -- Sightings.lua holds the Death Note (TrackedList, JoinDeathNote); the mock does not load it. Its login step
     -- (StartSightings) is stubbed, so the one line of it that matters here is called by hand: GK.JoinDeathNote().
     assert(loadfile(W.dir .. "Core/Sightings.lua"))("Grudgekeeper", GK)
@@ -5263,6 +5264,65 @@ test("alts: the roster and the first character across two boots", function()
     eq(B.db.alts["Kari"].realm, nil, "no realm from LIB.Realm")
     eq(#B.AltsOnSide(), 2)
     eq(B.AltsOnSide()[1].name, "Edvard", "by name")
+end)
+
+-- A rename (#25): the record is per character and keyed by name, so a renamed character started at zero and its old
+-- name stayed in the account data as somebody else ("it has my old profile listed", a player, 2026-11-29).
+local RENAMED_GUID = "Player-1-0A0A0A0A"
+
+--- Kari as she was before the rename: a record, a grudge, a Death Note, and her own row on the guild's board.
+local function beforeRename(withScore)
+    local A, sa = altBoot("Kari", nil, nil, RENAMED_GUID)
+    A.char.points, A.char.kills, A.char.deaths, A.char.assists = 50, 10, 3, 2
+    A.char.foes["Gank Master"] = { n = "Gank Master", c = "ROGUE", r = "Human", l = 60, k = 4, d = 6, last = B + 10 }
+    A.char.tracked["Pølse Hans"] = { t = B, c = "WARRIOR" }
+    A.WriteAltCopy()
+    A.Store().board["Kari"] = { p = 40, k = 8, d = 2, a = 1, st = 1, bs = 5, od = 1, ow = 500, t = B }
+    if not withScore then A.db.alts["Kari"].score, A.db.alts["Kari"].guid = nil, nil end
+    return A, sa
+end
+
+test("rename: the renamed character takes its record, grudges and Death Note at login, and the old name goes", function()
+    local _, sa = beforeRename(true)
+    local N = altBoot("Edvard", { db = sa.db }, nil, RENAMED_GUID)   -- a new name, the same GUID, a new empty file
+    eq(N.char.points .. "/" .. N.char.kills .. "/" .. N.char.deaths .. "/" .. N.char.assists, "50/10/3/2",
+        "the score the old name had, from the account's copy")
+    eq(N.char.foes["Gank Master"] and N.char.foes["Gank Master"].d, 6, "the grudge")
+    eq(N.char.tracked["Pølse Hans"] ~= nil, true, "the Death Note")
+    eq(N.db.alts["Kari"], nil, "the old name is no other character of the account")
+    eq(N.db.alts["Edvard"].guid, RENAMED_GUID, "the new name keeps the GUID")
+    eq(N.Store().board["Kari"], nil, "nor a row on the guild's board")
+end)
+
+test("rename: a record that already has a score keeps it, and the old name still goes", function()
+    local _, sa = beforeRename(true)
+    local N = altBoot("Edvard", { db = sa.db, char = { points = 5, kills = 1, deaths = 0, assists = 0 } }, nil,
+        RENAMED_GUID)
+    eq(N.char.points, 5, "the file copied by hand wins")
+    eq(N.db.alts["Kari"], nil)
+    -- another character's GUID: no rename
+    local _, sb = beforeRename(true)
+    local O = altBoot("Edvard", { db = sb.db })
+    eq(O.char.points, 0)
+    eq(O.db.alts["Kari"] ~= nil, true, "another character is left alone")
+end)
+
+test("rename by hand: /grudge renamed brings an old name over from its board row, and refuses another's", function()
+    local _, sa = beforeRename(false)                                  -- renamed before entries kept a GUID
+    local N = altBoot("Edvard", { db = sa.db }, nil, "Player-1-0B0B0B0B")
+    eq(N.char.points, 0, "no GUID to go by: nothing at login")
+    SlashCmdList.GRUDGEKEEPER("renamed Kari")
+    eq(N.char.points .. "/" .. N.char.kills .. "/" .. N.char.deaths, "40/8/2", "the old name's own row on the board")
+    eq(N.char.bestStreak, 5)
+    eq(N.char.foes["Gank Master"] ~= nil, true)
+    eq(N.db.alts["Kari"], nil)
+    assert(W.printed[#W.printed]:find("are this character's now", 1, true), W.printed[#W.printed])
+    local _, sb = beforeRename(true)                                   -- the entry has Kari's GUID
+    local O = altBoot("Edvard", { db = sb.db }, nil, "Player-1-0C0C0C0C")
+    local ok, why = O.TakeOverRenamed("Kari")
+    eq(ok, false)
+    eq(why, "that was another character, not this one.")
+    eq(O.char.points, 0)
 end)
 
 test("alts: the copy has counts and times, and leaves out hits", function()
