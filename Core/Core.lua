@@ -1842,6 +1842,14 @@ function GK.SetFont(fs, file, size, flags)
     if family then fs:SetFontObject(family) else fs:SetFont(file, size, flags) end
 end
 
+--- The same text with a dark outline, in a family as GK.SetFont makes one. SetFont with the face GetFont gives
+--- back put the line in that one Latin file, so a name in Cyrillic, Korean or Chinese on a splash or a toast was
+--- drawn as nothing (the review, 2026-11-29).
+function GK.Outline(fs)
+    local file, size = fs:GetFont()
+    if type(file) == "string" and type(size) == "number" then GK.SetFont(fs, file, size, "OUTLINE") end
+end
+
 --- Lower case for the letters names are written in: a to z, the Latin-1 letters (Ø to ø) and Cyrillic (Ж
 --- to ж). string.lower knows a to z only, so "ПЕТЯ" never found "Петя" - and under a Latin-1 locale it
 --- lowers the lead byte of a UTF-8 letter too (0xD0 to 0xF0: the smoke test's Lua did), breaking it. So A

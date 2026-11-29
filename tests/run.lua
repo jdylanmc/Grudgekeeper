@@ -2476,6 +2476,9 @@ test("old race portraits: the face from the old sheet, today's icon for a race i
     eq(math.floor(tex.coords[3] * 1000 + 0.5), 770, "female: the fourth row")
     eq(GK.SetPortrait(tex, { rf = "Vulpera", sx = 2 }), "race")
     eq(tex.atlas, "raceicon128-vulpera-male", "not on the sheet: today's icon")
+    -- Skyborne's face is named with Forever's suffix (build 71139): without it the atlas is not found
+    eq(GK.SetPortrait(tex, { rf = "Skyborne", sx = 3 }), "race")
+    eq(tex.atlas, "raceicon128-skyborne-female-c60", "Skyborne: its own name")
     local old = CLASS_ICON_TCOORDS
     CLASS_ICON_TCOORDS = { MAGE = { 0, 1, 0, 1 } }
     eq(GK.SetPortrait(tex, { rf = "Orc", c = "MAGE" }), "class", "no sex known: the crest, never a guessed face")
@@ -2513,6 +2516,19 @@ local function kariOrders(GK, ...)
     end
     return by
 end
+
+-- A poster written "-" has no key at all (GK.LocalKey gives nil), and each message naming such an order raised a Lua
+-- error (the validation audit's H16, 2026-11-28).
+test("an order's poster written as '-' names no order and raises no Lua error", function()
+    local GK = bootOrders()
+    local o = kariOrders(GK, "Aaa")
+    for _, text in ipairs({ msg("F", 1, "-", 101, "Hillsbrad", ""), msg("T", 1, "-", 101, 5000),
+            msg("P", 1, "-", 101, EDVARD, 5000), msg("Y", 1, "-", 101), msg("S", 1, "--", 101, "Hillsbrad", 35) }) do
+        local ok, err = pcall(GK.ReceiveForTest, "Grudgekeeper", text, "GUILD", EDVARD)
+        assert(ok, text .. " raised: " .. tostring(err))
+    end
+    eq(o.Aaa.state, "o", "Kari's order untouched")
+end)
 
 test("fulfilled lately: the orders somebody got in the last day, the latest first - no other closed one", function()
     local GK = bootOrders()
@@ -2807,8 +2823,10 @@ test("Happy Idiot updates and logs in on the old PC first: nothing is lost", fun
     eq(c.parts["?"], nil)
     -- the new PC is updated too: its part reaches us, and is added
     R(KARI, ME, 26, 26, 4, part("bbbbbb", true, 0, 5, 0))
-    eq(ScoreOf(c), "26/26/4")
+    eq(ScoreOf(c), "26/21/4", "one guildie's word alone: not yet (the validation audit's H1)")
     R(EDVARD, ME, 26, 26, 4, part("bbbbbb", true, 0, 5, 0))
+    eq(ScoreOf(c), "26/26/4", "a second guildie says it too: added")
+    R(GANK, ME, 26, 26, 4, part("bbbbbb", true, 0, 5, 0))
     eq(ScoreOf(c), "26/26/4", "the same part again adds nothing")
     -- and our B says both parts, ours first by its mark's share
     W.takeSent()
@@ -2835,6 +2853,7 @@ test("a brand-new PC takes the guild's parts of it, and its own kills go on top"
     c.points, c.kills = c.points + 2, c.kills + 1               -- a kill on this PC
     -- the old PC updated and killed once more: its marked part is what comes to us
     R(KARI, ME, 30, 23, 4, part("?", false, 26, 21, 4) .. "," .. part("aaaaaa", true, 28, 22, 4))
+    R(EDVARD, ME, 30, 23, 4, part("aaaaaa", true, 28, 22, 4))
     eq(ScoreOf(c), "30/23/4", "this PC's kill, plus the old PC's whole part")
     eq(c.parts["?"], nil)
 end)
@@ -2846,14 +2865,16 @@ test("synced, one more kill on one PC, then the other logs in: the kill counts o
     c.points, c.kills, c.deaths = 0, 5, 0
     -- synced: the old PC's part has reached this one
     R(KARI, ME, 26, 26, 4, part("aaaaaa", true, 26, 21, 4, week, 0, 0) .. "," .. part("bbbbbb", true, 0, 5, 0))
+    R(EDVARD, ME, 26, 26, 4, part("aaaaaa", true, 26, 21, 4, week, 0, 0) .. "," .. part("bbbbbb", true, 0, 5, 0))
     eq(ScoreOf(c), "26/26/4")
     local wk = GK.Week().k
     -- one more kill on the old PC; this one logs in and a guildie hands the row back
     R(KARI, ME, 28, 27, 4, part("aaaaaa", true, 28, 22, 4, week, 2, 1) .. "," .. part("bbbbbb", true, 0, 5, 0))
+    eq(ScoreOf(c), "26/26/4", "one guildie has the kill, the other the row from before it: not yet")
+    R(EDVARD, ME, 28, 27, 4, part("aaaaaa", true, 28, 22, 4, week, 2, 1))
     eq(ScoreOf(c), "28/27/4", "the one kill, not the old PC's whole score again")
     eq(GK.Week().k, wk + 1, "and once in this week")
     -- every guildie online answers, and a late one still has the row from before the kill
-    R(EDVARD, ME, 28, 27, 4, part("aaaaaa", true, 28, 22, 4, week, 2, 1))
     R(GANK, ME, 26, 26, 4, part("aaaaaa", true, 26, 21, 4, week, 0, 0))
     eq(ScoreOf(c), "28/27/4", "the same part again, or an older copy of it, changes nothing")
     eq(GK.Week().k, wk + 1)
@@ -2877,7 +2898,9 @@ end)
 test("another PC's week counts in this week only", function()
     local GK, _, R = bootPCs()
     local week = GK.WeekId()
-    R(KARI, ME, 16, 8, 1, part("aaaaaa", true, 10, 5, 1, week, 4, 2) .. "," .. part("bbbbbb", true, 6, 3, 0, week - 1, 6, 3))
+    local both = part("aaaaaa", true, 10, 5, 1, week, 4, 2) .. "," .. part("bbbbbb", true, 6, 3, 0, week - 1, 6, 3)
+    R(KARI, ME, 16, 8, 1, both)
+    R(EDVARD, ME, 16, 8, 1, both)
     eq(GK.char.points, 16)
     eq(GK.Week().p, 4, "last week's part is in the score, not in this week's")
     eq(GK.Week().k, 2)
@@ -2888,7 +2911,27 @@ test("a broken part is not read, a mark must be one, and six parts at most", fun
     local list = { "zz:1:5:5:5:0:::::", "aaaaaa:1:-5:1:1:0:::::", "AAAAAA:1:5:5:5:0:::::", "aaaaaa:1:5:5:5" }
     for i = 1, 8 do list[#list + 1] = part("c0000" .. i, true, 1, 1, 0) end
     R(KARI, ME, 0, 0, 0, table.concat(list, ","))
+    R(EDVARD, ME, 0, 0, 0, table.concat(list, ","))
     eq(GK.char.kills, 6, "six good parts, the rest left out")
+end)
+
+-- One guildie's R of our own row could add 10 000 000 points to our record under a mark made up, and our next B told
+-- the guild (the validation audit's H1, 2026-11-28). A part joins as far as two guildies say it, and a part with
+-- more points than its kills and assists could make is not read at all.
+test("one guildie cannot add to our own record, and a part claiming more than its kills could make is not read", function()
+    local GK, B, R = bootPCs()
+    local c = GK.char
+    c.points, c.kills, c.deaths = 26, 21, 4
+    R(KARI, ME, 0, 0, 0, part("zzzzzz", true, 9000000, 1000000, 1000000))
+    eq(ScoreOf(c), "26/21/4", "a made-up part from one guildie: nothing")
+    R(KARI, ME, 0, 0, 0, part("yyyyyy", true, 10000000, 1, 0))
+    R(EDVARD, ME, 0, 0, 0, part("yyyyyy", true, 10000000, 1, 0))
+    eq(ScoreOf(c), "26/21/4", "points no kill could make, from two: not read")
+    R(KARI, ME, 0, 0, 0, part("xxxxxx", true, 900, 100, 50))
+    R(EDVARD, ME, 0, 0, 0, part("xxxxxx", true, 18, 9, 2))
+    eq(ScoreOf(c), "44/30/6", "a liar and an honest guildie: what both say, the honest one's")
+    B(GANK, 50, 1, 0, part("wwwwww", true, 50, 1, 0))
+    eq(GK.Store().board[GANK].parts, nil, "a guildie's own B with a part no kill could make: the part is not read")
 end)
 
 test("the answer gives whoever asked their own row back, once", function()
@@ -5189,13 +5232,16 @@ test("alts: the copy has counts and times, and leaves out hits", function()
     eq(row.lastKill, nil, "only the fields the grudge has")
 end)
 
-test("alts: a change to the grudges updates the copy", function()
+test("alts: a change to the grudges reaches the copy at logout, not at every change", function()
     local A = altBoot("Kari")
     A.char.foes["Nina Nice"] = { k = 1, d = 0, last = B }
     W.advance(1)
     A.Changed()
     W.advance(1)
-    eq(A.db.alts["Kari"].copy["Nina Nice"].k, 1)
+    eq(A.db.alts["Kari"].copy["Nina Nice"], nil, "a guild message's change: the copy is not built again")
+    eq(A.AltGrudges("me")["Nina Nice"].k, 1, "this character reads its own live")
+    W.LIB.fire("PLAYER_LOGOUT")
+    eq(A.db.alts["Kari"].copy["Nina Nice"].k, 1, "written as the game saves")
 end)
 
 test("alts: the key is the name alone and never asks LIB.Realm", function()

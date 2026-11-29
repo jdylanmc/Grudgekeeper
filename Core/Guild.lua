@@ -261,7 +261,22 @@ local MAX_PARTS = 6                     -- a seventh PC is not heard of
 local PART_NUMS = { "p", "k", "d", "a" }
 local WEEK_NUMS = { "wp", "wk", "wd", "wa" }
 
---- The parts a B or an R names, by mark; nil when it names none (an older client, or a row without).
+--- Whether a part's points could be real: no kill is worth more than the best level, revenge, avenging and a kill
+--- order together (Core.lua, GK.Points: 4 + 1 + 1 + 3), no assist more than that less the order and ASSIST_LESS
+--- (4 + 1 + 1 - 1), the rules since 1.0; a part has always carried its assists (1.4.0 brought both). A part saying
+--- more was made up, and one R of our own row could add 10 000 000 points to our record (the validation audit's
+--- H1, 2026-11-28). The same for this week's numbers.
+local function Possible(x)
+    local top = 0
+    for _, v in pairs(GK.POINTS) do top = math.max(top, v) end
+    local most = top + GK.REVENGE_BONUS + GK.AVENGE_BONUS
+    local kill, assist = most + GK.ORDER_BONUS, most - GK.ASSIST_LESS
+    if x.p > kill * x.k + assist * (x.a or 0) then return false end
+    return not x.w or (x.wp or 0) <= kill * (x.wk or 0) + assist * (x.wa or 0)
+end
+
+--- The parts a B or an R names, by mark; nil when it names none (an older client, or a row without). A part
+--- with more points than its kills and assists could make is not read (Possible).
 local function ReadParts(text)
     if type(text) ~= "string" or text == "" or #text > 500 then return nil end
     local out, n = {}, 0
@@ -278,9 +293,11 @@ local function ReadParts(text)
                     part.wp, part.wk = Int(wp, 0, 1e7) or 0, Int(wk, 0, 1e6) or 0
                     part.wd, part.wa = Int(wd, 0, 1e6) or 0, Int(wa, 0, 1e6) or 0
                 end
-                out[id] = part
-                n = n + 1
-                if n >= MAX_PARTS then break end
+                if Possible(part) then
+                    out[id] = part
+                    n = n + 1
+                    if n >= MAX_PARTS then break end
+                end
             end
         end
     end
@@ -1778,16 +1795,87 @@ function GK.StoreOwnRow(text)
     if me and type(text) == "string" then OnBoard(me, Split(text)) end
 end
 
+-- The parts of our own row that guildies passed back (R), by mark and by who passed it, in memory only. A part
+-- another PC of ours made joins our record only as far as two guildies say it: one guildie's R could add 10 000 000
+-- points to our own record, and our next B told the whole guild (the validation audit's H1, 2026-11-28). True
+-- copies of one part differ only in age, so what two say is the older of two true ones, and a newer one joins
+-- once a second guildie has it too. A part only one guildie online has waits for another login.
+local vouch = {}                -- [mark] = { [sender] = part }
+local MAX_VOUCHERS = 20         -- guildies heard on one part
+
+--- The most at least two of `copies` say of a field: the second largest. nil with fewer than two.
+local function SecondMost(copies, field)
+    local a, b
+    for _, x in ipairs(copies) do
+        local v = x[field] or 0
+        if not a or v > a then
+            a, b = v, a
+        elseif not b or v > b then
+            b = v
+        end
+    end
+    return b
+end
+
+--- A part as far as two guildies say it, or nil: each number the most two say, this week's numbers from the
+--- latest week two copies are of.
+local function Vouched(by)
+    local copies = {}
+    for _, x in pairs(by) do copies[#copies + 1] = x end
+    if #copies < 2 then return nil end
+    local out, u, weeks = {}, 0, {}
+    for _, f in ipairs(PART_NUMS) do out[f] = SecondMost(copies, f) end
+    for _, x in ipairs(copies) do
+        if x.u then u = u + 1 end
+        if x.w then weeks[x.w] = (weeks[x.w] or 0) + 1 end
+    end
+    out.u = u >= 2 or nil
+    for w, n in pairs(weeks) do
+        if n >= 2 and (not out.w or w > out.w) then out.w = w end
+    end
+    if out.w then
+        local same = {}
+        for _, x in ipairs(copies) do
+            if x.w == out.w then same[#same + 1] = x end
+        end
+        for _, f in ipairs(WEEK_NUMS) do out[f] = SecondMost(same, f) end
+    end
+    return out
+end
+
+--- Our own row's parts as `sender` passed them back: each as far as two guildies now say it (Vouched), or nil.
+local function VouchFor(sender, parts)
+    local out
+    for id, x in pairs(parts) do
+        local by = vouch[id]
+        if not by and Count(vouch) < MAX_PARTS * 2 then
+            by = {}
+            vouch[id] = by
+        end
+        if by and (by[sender] or Count(by) < MAX_VOUCHERS) then
+            by[sender] = x
+            local v = Vouched(by)
+            if v then
+                out = out or {}
+                out[id] = v
+            end
+        end
+    end
+    return out
+end
+
 --- A guildie's row, passed on by another while they are away (R). Only a row we have none of: never over
 --- what we have, which is the guildie's own word or a copy as good. When it was last heard of its owner
 --- comes with it, so a row passed round and round still leaves the board after BOARD_STALE.
---- Our own row, passed back to us after we asked: what our other PCs made joins our record (GK.MergeMine).
+--- Our own row, passed back to us after we asked: what our other PCs made joins our record (GK.MergeMine), as
+--- far as two guildies say it (VouchFor).
 local function OnRelayedBoard(sender, f)
     local who = GuildieKey(GK.Clean(f[3], 64))
     if not who or who == sender then return end
     heard["r:" .. who] = GetTime()
     if LIB.IsMyStoredName(who) then
         local parts = ReadParts(f[24])
+        parts = parts and VouchFor(sender, parts)
         if parts and GK.MergeMine(parts) then GK.SendBoard() end
         return
     end
@@ -1977,6 +2065,9 @@ local function OrderNamed(poster, id)
     local o = orders[poster .. "#" .. id]
     if o then return o end
     local ours = GK.LocalKey(poster, function(k) return orders[k .. "#" .. id] ~= nil end)
+    -- no key for that name at all (a poster written "-"): no order, not a Lua error on every such message
+    -- (the validation audit's H16, 2026-11-28)
+    if not ours then return nil end
     return orders[ours .. "#" .. id]
 end
 

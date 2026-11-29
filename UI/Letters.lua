@@ -1068,8 +1068,10 @@ function GK.MakeCloseButton(parent, size, onClick, art)
 end
 
 -- The client's race portraits (raceicon128-<race>-<sex>, in Forever's atlas data) by the race's file
--- token; Undead is "Scourge" to the client and "undead" to the atlas.
+-- token; Undead is "Scourge" to the client and "undead" to the atlas. Skyborne's are drawn in Forever's own art
+-- and named so: raceicon128-skyborne-male-c60 (uitextureatlasmember, build 71139), the only race icon with a suffix.
 local RACE_ATLAS = { Scourge = "undead" }
+local RACE_SUFFIX = { Skyborne = "-c60" }
 
 -- The old character-creation sheet (file 131152, in the live build's manifest, 70888): 8 columns by 4
 -- rows, the male faces in rows 0 and 1 and the female ones two rows lower (dakristia's PR,
@@ -1105,7 +1107,8 @@ function GK.SetPortrait(tex, info)
         return "race"
     end
     if type(rf) == "string" and (sx == 2 or sx == 3) and tex.SetAtlas then
-        local atlas = ("raceicon128-%s-%s"):format(RACE_ATLAS[rf] or rf:lower(), sx == 3 and "female" or "male")
+        local atlas = ("raceicon128-%s-%s%s"):format(RACE_ATLAS[rf] or rf:lower(), sx == 3 and "female" or "male",
+            RACE_SUFFIX[rf] or "")
         local known = not (C_Texture and C_Texture.GetAtlasInfo) or C_Texture.GetAtlasInfo(atlas)
         if known and pcall(tex.SetAtlas, tex, atlas) then
             tex:SetTexCoord(0, 1, 0, 1)

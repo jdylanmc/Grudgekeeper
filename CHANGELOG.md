@@ -3,6 +3,12 @@
 ## Unreleased
 
 - **No more false rampage orders after login.** Deaths a guildie passed on when you logged in counted as if they had just happened, so your next death to the same enemy could post an automatic kill order for "Killed X, Y and Z in two hours" that never happened. They now count at the time they happened, and a guildie's total against an enemy is no longer counted as a new death at all. Killed us shows when they really last killed one of you. Reported by SnoopDoggyBag.
+- **Your pet's damage counts.** An enemy player only your pet had hurt could give you nothing when they died, not even an assist, and the same once the pet had died before the fight was over. Now it is an assist. Reported on CurseForge.
+- **The bubble's click is no longer lost.** The bubble over the letter that says a kill order target is near went away the moment you pressed the mouse button, and the game targets when you let go. It now stays until you let go.
+- **No hidden click left in a fight.** When the letter went away during a fight, the bubble went with it, but the spot you click could not, and a click there could clear your target. The bubble now stays over it until the fight ends, and both go then.
+- **Names in Cyrillic, Korean and Chinese show on splashes and toasts.** They were drawn as nothing there.
+- **Skyborne have their face** on letters and cards, where they had their class crest.
+- **Harder to cheat your score.** One guildie's addon could add any number of points to your own score by passing your score back to you with numbers it made up. What you made on another PC now counts once two guildies have passed it back, so after you play on a second PC it may wait until two of them are online. Numbers with more points than their kills and assists could earn are never counted, in your score or a guildie's.
 
 ## 1.14.0
 

@@ -145,12 +145,16 @@ end
 local listening = false
 
 --- Start: removals first (D4: before anything else touches the grudges), then the copy, then keep it fresh.
+--- Fresh at logout: only another character reads this one's copy, from the saved file, which the game writes
+--- after PLAYER_LOGOUT (a /reload too); this character reads its own grudges live (GK.AltGrudges("me")). Kept
+--- fresh on every change, the copy of every grudge was built again after each burst of guild messages, up to
+--- five times a second at login, about 100 KB each time in a big guild (the review, 2026-11-29).
 function GK.StartAlts()
     GK.ApplyAltRemovals()
     GK.WriteAltCopy()
     if not listening then
         listening = true
-        LIB.Listen("GRUDGEKEEPER_CHANGED", GK.WriteAltCopy)
+        LIB.On("PLAYER_LOGOUT", GK.WriteAltCopy)
     end
 end
 
