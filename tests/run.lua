@@ -468,6 +468,31 @@ test("votes: the author can't vote on their own note by message either; a late o
     eq(count(GK.Person(GANK).votes[KARI .. "#7"]), 1)
 end)
 
+-- Votes kept from before 2026-11-20 had their realm: the note's "Name-Realm#id" and each voter's "Name-Realm".
+-- Keys v4 never looked inside them (dakristia's issue #12); v5 does, once.
+test("votes kept with a realm move to the name alone at login, once, the newer per voter", function()
+    local R = "-CAMWOWEU4Realm4PvP"
+    local old = { n = GANK, marks = {}, notes = { [KARI] = { [7] = { text = "hers", ts = B } } }, votes = {
+        [KARI .. R .. "#7"] = {
+            [EDVARD .. R] = { v = 1, ts = B + 5 },
+            [ME .. R] = { v = -1, ts = B + 3 },
+            [KARI .. R] = { v = 1, ts = B + 4 },          -- on her own note: no vote
+        },
+        [KARI .. "#7"] = { [EDVARD] = { v = -1, ts = B + 9 } },
+    } }
+    local GK = boot({ me = ME, db = { keys = 4, guilds = { Guild = { board = {}, orders = {}, wanted = {}, slain = {},
+        tormentors = {}, enemyGuilds = {}, feed = {}, people = { [GANK] = old }, nextId = 1 } } } })
+    local votes = GK.Person(GANK).votes
+    eq(count(votes), 1, "one group for the note, by name alone")
+    eq(count(votes[KARI .. "#7"]), 2, "Edvard once, me once, and Kari on her own note not at all")
+    eq(GK.NoteScore(GANK, KARI, 7), -2, "Edvard's newer vote and mine")
+    eq(GK.MyNoteVote(GANK, KARI, 7), -1, "my old vote is mine")
+    eq(GK.db.keys, 5)
+    votes[KARI .. "#7"]["Gank" .. R] = { v = 1, ts = B + 1 }
+    GK.RekeyStores()
+    eq(votes[KARI .. "#7"]["Gank" .. R] ~= nil, true, "done once: a second login leaves the votes alone")
+end)
+
 test("a vote on a player we know nothing of is dropped", function()
     local GK = boot()
     W.receive(GK, EDVARD, msg("V", 1, GANK, KARI, 7, 1, B))

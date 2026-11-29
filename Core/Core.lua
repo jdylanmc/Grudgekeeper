@@ -631,6 +631,7 @@ end
 -- 2: the keys a relay wrote with an empty realm (GK.NoEmptyRealm), 2026-11-20
 -- 3: the guild's store kept under "Guild-" while the client named no realm (Forever's 1.60.1.71037, 2026-11-20)
 -- 4: every player by name alone, "First Last" (GK.Lib, 2026-11-20)
+-- 5: the votes on notes, which 4 left with their realm (dakristia's issue #12, 2026-11-29)
 
 local function MaxInto(into, from)
     for who, n in pairs(from or {}) do
@@ -888,6 +889,32 @@ local function PlainNames(t, field, depth, copies)
     end
 end
 
+--- v5: one player's votes on notes by name alone. v4 never looked inside them (KEYED has no votes), so a vote
+--- from before 2026-11-20 stayed under "Name-Realm#id", its voter under "Name-Realm": counted beside the same
+--- player's newer vote, and your own old vote not shown as yours (dakristia's issue #12, read from a saved file).
+--- A voter kept under two spellings keeps the newer vote; a vote on one's own note goes, as Put.Vote takes none.
+local function PlainVotes(p)
+    local out = {}
+    for gk, group in pairs(p.votes) do
+        local author, id
+        if type(gk) == "string" then author, id = gk:match("^(.*)#([^#]*)$") end
+        author = author and GK.PlayerKey(author)
+        if author and type(group) == "table" then
+            local ngk = author .. "#" .. id
+            local into = out[ngk] or {}
+            for voter, rec in pairs(group) do
+                local nv = type(voter) == "string" and GK.PlayerKey(voter) or nil
+                if nv and nv ~= author and type(rec) == "table" then
+                    local have = into[nv]
+                    if not have or (tonumber(rec.ts) or 0) > (tonumber(have.ts) or 0) then into[nv] = rec end
+                end
+            end
+            if next(into) then out[ngk] = into end
+        end
+    end
+    p.votes = out
+end
+
 function GK.RekeyStores()
     -- the guild's first (v2): the letters below need to know which orders were copies of another
     local mergedOrders = {}
@@ -1003,6 +1030,15 @@ function GK.RekeyStores()
         wipe(GK.char.letters)
         for i, L in ipairs(keep) do GK.char.letters[i] = L end
         GK.char.keys = 4
+    end
+    -- v5: the votes on notes by name alone, in every guild's store (they are the account's, not a character's)
+    if (GK.db.keys or 0) < 5 then
+        for _, g in pairs(GK.db.guilds) do
+            for _, p in pairs(type(g) == "table" and type(g.people) == "table" and g.people or {}) do
+                if type(p) == "table" and type(p.votes) == "table" then PlainVotes(p) end
+            end
+        end
+        GK.db.keys = 5
     end
 end
 

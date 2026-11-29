@@ -9,6 +9,7 @@
 - **Names in Cyrillic, Korean and Chinese show on splashes and toasts.** They were drawn as nothing there.
 - **Skyborne have their face** on letters and cards, where they had their class crest.
 - **Harder to cheat your score.** One guildie's addon could add any number of points to your own score by passing your score back to you with numbers it made up. What you made on another PC now counts once two guildies have passed it back, so after you play on a second PC it may wait until two of them are online. Numbers with more points than their kills and assists could earn are never counted, in your score or a guildie's.
+- **Old votes on notes count again.** Votes on notes from before names lost their realm (2026-11-20) were filed under the old name and left out: they did not count toward a note's score, and your own did not show as yours. At your next login they are filed under the name alone, with each player's newest vote kept. Reported by dakristia.
 
 ## 1.14.0
 
