@@ -53,6 +53,9 @@
 --   U;1;name                                                   forget my kills, deaths and news about
 --                                                              this player (a grudge that was wrong)
 --   Y;1;poster;id                                              I paid my share of a fulfilled order
+--   I;1;poster;id;payer;state                                  what came to me, a hunter of that order, from
+--                                                              one who owes me: r received, n not received
+--                                                              (the debts, #18)
 --   G;1;kind;name;class;race;level;zone;t;guild;times;points  a kill (K) or death (D) of mine said again to a
 --                                                              guildie who was away (answering a Q, and at my
 --                                                              own login): when it was, the enemy's guild, my
@@ -105,6 +108,10 @@ local CAMP_FOR, CAMP_DEATHS = 30 * 60, 3
 local RECENT_PAIRS = 10                  -- deaths kept per enemy for the rules above, at most
 local KEEP_CLOSED = 14 * GK.DAY          -- withdrawn, expired and paid orders, then gone
 local KEEP_OWED = 30 * GK.DAY            -- a fulfilled order still owed stays this long
+-- A part owed this long with no word of paying stops its payer's new orders, on every client that heard the
+-- order got (choice 11, the owner and Daniel, 2026-11-29; #18). Disputes are kept to be read by hand.
+local OWED_LOCK = 3 * GK.DAY
+local MAX_DISPUTES, KEEP_DISPUTES = 200, 30 * GK.DAY
 local LATELY = GK.DAY                    -- an order somebody got stays in sight this long (GK.FulfilledLately)
 local BOARD_STALE = 60 * GK.DAY          -- a guildie not heard from in this long leaves the board
 local STATES = { o = 0, d = 1, p = 2, x = 2, e = 2 }   -- an order only ever moves forward
@@ -671,10 +678,64 @@ local function AllPaid(o, payer)
     return true
 end
 
+--- When we first heard a payer say they paid (o.paidAt is the poster's whole, a number since before this).
+local function SaidPaid(o, payer)
+    o.saidPaid = o.saidPaid or {}
+    o.saidPaid[payer] = o.saidPaid[payer] or time()
+end
+
 local function MarkPaidTo(o, payer, hunter)
     o.paidTo = o.paidTo or {}
     o.paidTo[payer] = o.paidTo[payer] or {}
     o.paidTo[payer][hunter] = true
+    SaidPaid(o, payer)
+end
+
+-- ---------------------------------------------------------------------------
+-- The hunter's word (#18): what came to a hunter from each who owes them, r received or n not received (I). Y is
+-- the payer's word about themselves, and only the two of them saw the money, so every client decides from both:
+-- no Y after three days and no "received" stops the payer's new orders; Y with "not received" is a dispute, kept
+-- and never acted on (Daniel's table on #15, and the owner's notes, 2026-11-29).
+-- ---------------------------------------------------------------------------
+--- What a hunter said came from a payer of o: "r", "n", or nil for nothing yet.
+function GK.GotWord(o, payer, hunter)
+    local w = o.got and o.got[payer] and o.got[payer][hunter]
+    return w and w.s or nil
+end
+
+--- Keep a hunter's word. "Received" is never undone by a later "not received". True when it changed.
+local function SetGot(o, payer, hunter, s)
+    o.got = o.got or {}
+    o.got[payer] = o.got[payer] or {}
+    local w = o.got[payer][hunter]
+    if w and (w.s == s or w.s == "r") then return false end
+    o.got[payer][hunter] = { s = s, t = time() }
+    return true
+end
+
+--- A dispute: the payer said paid and the hunter not received. In the account's own saved table, never sent and
+--- never shown (Daniel: for reading by hand later), the oldest let go at MAX_DISPUTES.
+local function NoteDispute(o, payer, hunter)
+    if not (GK.db and GK.IsPaid(o, payer, hunter) and GK.GotWord(o, payer, hunter) == "n") then return end
+    GK.db.disputes = GK.db.disputes or {}
+    local d, key = GK.db.disputes, o.key .. "|" .. payer .. "|" .. hunter
+    if d[key] then return end
+    local n, oldest, oldestAt = 0, nil, math.huge
+    for k, v in pairs(d) do
+        n = n + 1
+        if (v.at or 0) < oldestAt then oldest, oldestAt = k, v.at or 0 end
+    end
+    if n >= MAX_DISPUTES and oldest then d[oldest] = nil end
+    local w = o.got[payer][hunter]
+    d[key] = { at = time(), order = o.key, target = o.n, payer = payer, hunter = hunter,
+        share = GK.Part(o, Given(o, payer), hunter), paidSaid = o.saidPaid and o.saidPaid[payer] or o.paidAt,
+        notSaid = w and w.t, guild = GK.char and GK.char.guild }
+end
+
+--- The hunter said received after all: the dispute ends, and says how.
+local function EndDispute(o, payer, hunter)
+    local d = GK.db and GK.db.disputes and GK.db.disputes[o.key .. "|" .. payer .. "|" .. hunter]
+    if d and not d.ended then d.ended, d.endedAt = "received", time() end
 end
 
 --- What a hunter has coming from an order: their part of everyone else's gold (their own stays theirs).
@@ -712,6 +773,105 @@ function GK.Owed()
         return a.to < b.to
     end)
     return list
+end
+
+--- What others owe me for orders I got: { { o = order, share = copper, from = payer } }, the oldest first. A
+--- part I have said came (I r) is owed no more; one its payer says is paid still is, until it came.
+function GK.OwedToMe()
+    local me, list = LIB.Me(), {}
+    for _, o in pairs(GK.Store().orders) do
+        if o.doneBy and (o.state == "d" or o.state == "p") then
+            local function Due(payer, amount)
+                if payer == me or (amount or 0) <= 0 then return end
+                local part = GK.Part(o, amount, me)
+                if part > 0 and GK.GotWord(o, payer, me) ~= "r" then
+                    list[#list + 1] = { o = o, share = part, from = payer }
+                end
+            end
+            Due(o.by, o.reward)
+            for who, copper in pairs(o.pot or {}) do
+                if who ~= o.by then Due(who, copper) end
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if (a.o.doneAt or 0) ~= (b.o.doneAt or 0) then return (a.o.doneAt or 0) < (b.o.doneAt or 0) end
+        return a.from < b.from
+    end)
+    return list
+end
+
+--- A payer's parts that lock them: owed past OWED_LOCK with no Y from them and no "received" from the hunter.
+--- Only what this client heard: an order it never heard got locks nobody. { { o, share, to } }, empty when free.
+function GK.Unpaid(payer, now)
+    now = now or time()
+    local list = {}
+    for _, o in pairs(GK.Store().orders) do
+        if o.state == "d" and o.doneBy and now - (o.doneAt or now) > OWED_LOCK then
+            local given = Given(o, payer)
+            if given > 0 then
+                for _, h in ipairs(GK.Hunters(o)) do
+                    local part = h ~= payer and GK.Part(o, given, h) or 0
+                    if part > 0 and not GK.IsPaid(o, payer, h) and GK.GotWord(o, payer, h) ~= "r" then
+                        list[#list + 1] = { o = o, share = part, to = h }
+                    end
+                end
+            end
+        end
+    end
+    return list
+end
+
+--- Say, as a hunter of o, what came from one who owes me: "r" received or "n" not received.
+function GK.SayGot(o, payer, s)
+    local me = LIB.Me()
+    if not me or (s ~= "r" and s ~= "n") or GK.Part(o, Given(o, payer), me) <= 0 then return end
+    if not SetGot(o, payer, me, s) then return end
+    Send(Msg("I", PROTO, o.by, o.id, payer, s))
+    if s == "n" then NoteDispute(o, payer, me) else EndDispute(o, payer, me) end
+    GK.Changed()
+end
+
+local function SameName(a, b)
+    return type(a) == "string" and type(b) == "string" and GK.SameName(GK.Lower(a), GK.Lower(b))
+end
+
+--- Money a player gave me, by mail or in a trade (Mail.lua): it settles what they owe me, oldest first, and each
+--- part it covers is said received. What falls short of a whole part counts toward it (GK.char.gotCredit), as on
+--- the payer's side (GK.GaveMoney).
+function GK.GotMoney(from, copper)
+    copper = math.floor(tonumber(copper) or 0)
+    if type(from) ~= "string" or from == "" or copper <= 0 or not GK.char then return end
+    local parts = {}
+    for _, e in ipairs(GK.OwedToMe()) do
+        if SameName(e.from, from) then parts[#parts + 1] = e end
+    end
+    if #parts == 0 then return end
+    local key = parts[1].from
+    GK.char.gotCredit = GK.char.gotCredit or {}
+    local have = (GK.char.gotCredit[key] or 0) + copper
+    local i = 1
+    while parts[i] and have >= parts[i].share do
+        have = have - parts[i].share
+        GK.SayGot(parts[i].o, parts[i].from, "r")
+        i = i + 1
+    end
+    GK.char.gotCredit[key] = (parts[i] and have > 0) and have or nil
+end
+
+--- The mailbox read, a day or more after a payer said they paid, with nothing from them waiting in it and nothing
+--- come from them before (Mail.lua): not received. waiting(name) is true while a letter with money from that
+--- name is in the inbox. A day, since mail between accounts may take a while (the owner's notes on #15).
+function GK.InboxRead(waiting, now)
+    now = now or time()
+    local me = LIB.Me()
+    for _, e in ipairs(GK.OwedToMe()) do
+        local said = (e.o.saidPaid and e.o.saidPaid[e.from]) or (e.from == e.o.by and e.o.paidAt)
+        if GK.IsPaid(e.o, e.from, me) and said and now - said >= GK.DAY and not GK.GotWord(e.o, e.from, me)
+            and not waiting(e.from) then
+            GK.SayGot(e.o, e.from, "n")
+        end
+    end
 end
 
 --- My part of a fulfilled order is paid: to one hunter (to), or to every hunter. Each said with Y; all paid,
@@ -869,6 +1029,13 @@ function GK.PostOrder(t, reward, note, auto)
     end
     if open >= MAX_OPEN_PER_POSTER then
         return nil, ("You have %d open kill orders already - withdraw one first."):format(open)
+    end
+    -- owed past three days with no word of paying: the guild drops a new order of ours, so we don't send one (#18)
+    local owed = GK.Unpaid(me, now)
+    if #owed > 0 then
+        local e = owed[1]
+        return nil, ("You owe %s %s for the kill order on %s - pay it by mail or in a trade first."):format(
+            GK.Show(e.to), GK.MoneyText(e.share), GK.Show(e.o.n))
     end
     -- Seconds since 1970 make an id no reinstall can hand out twice.
     local id = math.max(now, s.nextId or 1)
@@ -1989,6 +2156,8 @@ local function ApplyOrder(by, f, base, relayed)
                 if x.by == by and x.state == "o" then open = open + 1 end
             end
             if open >= MAX_OPEN_PER_POSTER then return end
+            -- a poster who has owed a bounty past three days with no word of paying posts nothing new (#18)
+            if #GK.Unpaid(by, now) > 0 then return end
             if s.shut and s.shut[key] then return end     -- closed, and let go since: never open again
             if not OpenRoom(s) then return end
         end
@@ -2013,6 +2182,7 @@ local function ApplyOrder(by, f, base, relayed)
     local was = o.state
     -- Never backwards: an "open" from a poster who hasn't heard of the kill yet doesn't reopen it.
     if STATES[state] >= STATES[was] then o.state = state end
+    if was ~= "p" and o.state == "p" then SaidPaid(o, by) end        -- the poster's word that the whole is paid
     -- the poster says who was first, in their spelling of them (GK.LocalKey makes it ours); a relay
     -- only when we had nobody
     local doneBy = GK.LocalKey(GK.Clean(Field(13), 64))
@@ -2150,12 +2320,27 @@ local function OnSharePaid(sender, f)
             o.paid = o.paid or {}
             o.paid[sender] = true
         end
+        NoteDispute(o, sender, hunter)                -- the hunter had said not received
     else
         if sender == o.by or (o.paid and o.paid[sender]) then return end
         o.paid = o.paid or {}
         o.paid[sender] = true
+        SaidPaid(o, sender)
+        for _, h in ipairs(GK.Hunters(o)) do NoteDispute(o, sender, h) end
     end
     GK.Changed()
+end
+
+--- I: a hunter's word on what came to them from one who owes them (#18). Only a hunter's own word, about a payer
+--- whose part is theirs.
+local function OnGot(sender, f)
+    local o = OrderNamed(GK.Clean(f[3], 64), Int(f[4], 1, 2 ^ 31))
+    local payer = GuildieKey(GK.Clean(f[5], 64))
+    local s = f[6]
+    if not (o and o.doneBy and payer) or (s ~= "r" and s ~= "n") or payer == sender then return end
+    if GK.Part(o, Given(o, payer), sender) <= 0 then return end
+    if not SetGot(o, payer, sender, s) then return end
+    if s == "n" then NoteDispute(o, payer, sender) else EndDispute(o, payer, sender) end
 end
 
 local function OnSighting(sender, f)
@@ -2499,6 +2684,12 @@ local function SayOwn(atLogin)
                     Paced(function() return Msg("Y", PROTO, o.by, o.id, h) end)
                 end
             end
+            -- what came to us from each who owes us, as a hunter: said again like a Y, so a guildie who was away
+            -- when we said it doesn't stop an honest payer's orders (#18)
+            for payer, byHunter in pairs(o.got or {}) do
+                local w = byHunter[me]
+                if w then Paced(function() return Msg("I", PROTO, o.by, o.id, payer, w.s) end) end
+            end
         end
     end
     -- what we say for others last, so a full queue (MAX_PACED) never drops one of our orders for it
@@ -2636,7 +2827,7 @@ end
 
 local HANDLERS = { B = OnBoard, Q = OnAsk, K = OnKill, H = OnAssist, D = OnDeath, C = OnOrder, F = OnFulfil,
     S = OnSighting, T = OnPot, Y = OnSharePaid, O = OnRelayedOrder, P = OnRelayedPot, R = OnRelayedBoard,
-    U = OnForget, G = OnCaughtUp, V = OnTotals }
+    U = OnForget, G = OnCaughtUp, V = OnTotals, I = OnGot }
 
 local function OnMessage(_, text, dist, sender)
     if dist ~= "GUILD" or type(text) ~= "string" or #text > 600 or not GK.char then return end
@@ -2681,6 +2872,10 @@ function GK.Sweep()
     end
     -- the deaths kept for the automatic orders: two hours at most, then nothing
     for _, w in pairs(s.wanted) do GK.PruneRecent(w, now) end
+    -- disputes are kept a month (#18)
+    for k, d in pairs(GK.db and GK.db.disputes or {}) do
+        if type(d) ~= "table" or now - (d.at or 0) > KEEP_DISPUTES then GK.db.disputes[k] = nil end
+    end
     GK.PruneSeen()
     GK.Changed()
 end
