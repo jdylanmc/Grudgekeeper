@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **No more false rampage orders after login.** Deaths a guildie passed on when you logged in counted as if they had just happened, so your next death to the same enemy could post an automatic kill order for "Killed X, Y and Z in two hours" that never happened. They now count at the time they happened, and a guildie's total against an enemy is no longer counted as a new death at all. Killed us shows when they really last killed one of you. Reported by SnoopDoggyBag.
+
 ## 1.14.0
 
 - **Search the settings.** A search box beside the page title finds a setting by its name, its help or a choice in its dropdown, wherever it lives. The results drop down under the box, each with the page it is on. Click one, or pick it with the arrow keys and Enter, to go there, and the row lights up for a moment. By dakristia.

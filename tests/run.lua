@@ -3375,6 +3375,31 @@ test("the score against the guild on watch outlasts a crowd of others: its playe
     eq(count(s.enemyGuilds) .. "/" .. count(s.slain) .. "/" .. count(s.wanted), "400/200/200", "and the caps hold")
 end)
 
+test("a death said again at login counts at its own time, and a versus count is no death", function()
+    local GK = bootGuild()
+    W.advance(6 * 3600)
+    local now = B + math.floor(W.clock)
+    local function G(who, foe, at, times)
+        GK.ReceiveForTest("Grudgekeeper", msg("G", 1, "D", foe, "ROGUE", "Orc", 60, "Hillsbrad", at, "", times, ""),
+            "GUILD", who)
+    end
+    G(KARI, GANK, now - 5 * 3600, 1)
+    G(EDVARD, GANK, now - 5 * 3600 + 60, 1)
+    GK.NoteWanted(ME, GANK, "ROGUE", "Orc", 60, 1)            -- ours, as it happens
+    eq(GK.AutoReason(GANK, ME, now), nil, "two from five hours ago and ours: not three in two hours")
+    eq(GK.Store().wanted[GANK].last, now, "Killed us: ours is the last")
+    GK.ReceiveForTest("Grudgekeeper", msg("V", 1, "Other Foe", "MAGE", "Orc", 38, "Bloodfang", 0, 3), "GUILD", KARI)
+    local w = GK.Store().wanted["Other Foe"]
+    eq(w and w.victims[KARI], 3, "the versus count is kept")
+    eq(w.recent, nil, "but it is no death in the last two hours")
+    G(EDVARD, "Third Foe", now - 600, 1)
+    G(KARI, "Third Foe", now - 1200, 1)
+    GK.NoteWanted(ME, "Third Foe", "ROGUE", "Orc", 60, 1)
+    local why, kind = GK.AutoReason("Third Foe", ME, now)
+    eq(kind, "r", "caught up from the last half hour, they are as real as heard live")
+    eq(why, "Killed Kari, Edvard and Meyer in two hours.", "in the order they died")
+end)
+
 test("K on the wire: field 13 is the spree after the kill, the fields before it are where they were", function()
     local GK = bootGuild()
     W.takeSent()

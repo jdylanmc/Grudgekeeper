@@ -1505,8 +1505,11 @@ local function OnForget(sender, f)
     if key then ForgetIn(sender, key) end
 end
 
---- Grudges' Killed us: who killed us, how often, and whom.
-function GK.NoteWanted(victim, key, c, r, l, times)
+--- Grudges' Killed us: who killed us, how often, and whom. at: when the death was, for one said again at login
+--- (G), never later than now; false for a count with no death behind it (V); nil for a death as it happened.
+--- Stamped "now", two guildies' deaths from the morning and ours tonight were three in two hours, and a kill
+--- order posted itself for a rampage that never was (SnoopDoggyBag on CurseForge, 2026-11-29).
+function GK.NoteWanted(victim, key, c, r, l, times, at)
     if not (victim and key) then return end
     local wanted = GK.Store().wanted
     local w = wanted[key]
@@ -1517,13 +1520,27 @@ function GK.NoteWanted(victim, key, c, r, l, times)
     end
     w.c, w.r, w.l = c or w.c, r or w.r, l or w.l
     local now = time()
-    w.last = now
+    local when = now
+    if at == false then
+        when = nil
+    elseif at ~= nil then
+        when = math.min(tonumber(at) or now, now)
+    end
+    if when then
+        w.last = math.max(w.last or 0, when)
+    elseif not w.last then
+        w.last = now                                -- a count alone, of someone new: kept as before
+    end
     if w.victims[victim] or Count(w.victims) < MAX_VICTIMS then w.victims[victim] = times end
-    -- Each death heard is one more: when, and whom. Flat pairs, victim then time, oldest first; only
-    -- the last two hours are ever asked about, so nothing older is kept.
+    if not when then return end
+    -- Each death heard is one more: when, and whom. Flat pairs, victim then time, oldest first - one said again
+    -- goes in by its time, as the cap drops from the front; only the last two hours are ever asked about, so
+    -- nothing older is kept.
     local recent = w.recent or {}
-    recent[#recent + 1] = victim
-    recent[#recent + 1] = now
+    local i = #recent + 1
+    while i > 1 and (tonumber(recent[i - 1]) or 0) > when do i = i - 2 end
+    table.insert(recent, i, when)
+    table.insert(recent, i, victim)
     w.recent = recent
     GK.PruneRecent(w, now)
 end
@@ -2240,10 +2257,10 @@ local function RaiseSlain(who, key, c, r, l, times)
     GK.NoteSlain(who, key, c, r, l, times)
 end
 
-local function RaiseWanted(who, key, c, r, l, times)
+local function RaiseWanted(who, key, c, r, l, times, at)
     local w = GK.Store().wanted[key]
     if w and (tonumber(w.victims[who]) or 0) >= times then return end
-    GK.NoteWanted(who, key, c, r, l, times)
+    GK.NoteWanted(who, key, c, r, l, times, at)
 end
 
 --- A line said again into the feed, by its time, unless we have it: one heard live within SAME_LINE of it, or the
@@ -2296,7 +2313,7 @@ local function OnCaughtUp(sender, f)
     GK.NoteEnemyGuild(name, f[10])
     local times = Int(f[11], 1, 1e6)
     if times and kind == "K" then RaiseSlain(sender, name, c, r, l, times) end
-    if times and kind == "D" then RaiseWanted(sender, name, c, r, l, times) end
+    if times and kind == "D" then RaiseWanted(sender, name, c, r, l, times, t) end   -- at its own time
     FeedCaughtUp({ t = t, who = sender, kind = kind, n = name, c = c, l = l, z = GK.Clean(f[8], 40),
         p = kind == "K" and Int(f[12], 0, 100) or nil, late = true })
 end
@@ -2310,7 +2327,7 @@ local function OnTotals(sender, f)
     GK.NoteEnemyGuild(name, guild)
     local k, d = Int(f[8], 0, 1e6), Int(f[9], 0, 1e6)
     if k and k > 0 then RaiseSlain(sender, name, c, r, l, k) end
-    if d and d > 0 then RaiseWanted(sender, name, c, r, l, d) end
+    if d and d > 0 then RaiseWanted(sender, name, c, r, l, d, false) end   -- a count: no death, no time
 end
 
 --- Ours, for the guildies who asked since our last answer: our kills and deaths since the earliest of them was
