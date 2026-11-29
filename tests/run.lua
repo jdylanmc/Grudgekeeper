@@ -4395,6 +4395,25 @@ local function bootSettings()
     return GK, chapters, Find
 end
 
+-- #22 (2026-11-29): the targeting warning rests on an enemy's nameplate, not yet seen working in game
+test("settings: the Death Note targeting warning is marked BETA, and its help says so first", function()
+    local _, chapters = bootSettings()
+    local row
+    for _, ch in ipairs(chapters) do
+        for _, r in ipairs(ch.rows) do
+            if r.label == "A Death Note enemy targets me" then row = r end
+        end
+    end
+    assert(row, "the targeting warning's row")
+    eq(row.tag, "BETA")
+    eq(row.help:sub(1, 9), "In beta. ", "the help begins with it")
+    for _, ch in ipairs(chapters) do
+        for _, r in ipairs(ch.rows) do
+            if r ~= row then eq(r.tag, nil, "no other row is tagged: " .. tostring(r.label)) end
+        end
+    end
+end)
+
 --- What a row's menu offers: { { text, selected(), pick() }, ... }.
 local function menuOf(row)
     local entries, root = {}, {}
