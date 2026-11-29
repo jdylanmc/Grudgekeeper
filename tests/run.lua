@@ -2916,6 +2916,24 @@ test("ledger: a Done row's card says when, who got them, the bounty, the order a
     eq(other.rich.kicker, "Order fulfilled")
 end)
 
+-- RowAtHome and ListFrame run only once the window is built, which takes frames: their source is read, as for the
+-- share sheet. Fails without the review fixes of 2026-11-29: a guildie's card opened from outside turned All time
+-- into This week, the footnote had no room under the rows, and the guild window's button opened tab 2 on News.
+test("ledger: a guildie's card keeps All time, Done's footnote has room, the guild window opens the board", function()
+    local GK = bootLedger()
+    eq(page(GK, "Guild").keepView, true)
+    local function read(p) local fh = assert(io.open(W.dir .. p)); local s = fh:read("*a"); fh:close(); return s end
+    local win, tab = read("UI/Window.lua"), read("UI/GuildTab.lua")
+    local home = win:match("local function RowAtHome%(i, spec%)(.-)\nend\n")
+    assert(home and home:find("if def.keepView then", 1, true), "RowAtHome puts the view that is up first")
+    assert(home:find("for _, view in ipairs(views) do", 1, true), "...and looks in that order")
+    local frame = win:match("local function ListFrame%(def, line, foot%)(.-)\nend\n")
+    assert(frame and frame:find("foot and PAGE_H - 42", 1, true), "the rows stop over the foot's line")
+    assert(win:find("ListFrame(def, last ~= nil or subText ~= \"\", footText ~= nil)", 1, true))
+    assert(tab:find('view.open:SetScript("OnClick", function() GK.OpenLedgerView("Guild", "board") end)', 1, true))
+    assert(not tab:find("OpenWindow(2)", 1, true), "nothing opens the board by number alone")
+end)
+
 -- fails without #16: the guild window's line opened the News page by name, and a got order pinned its card over Guild
 test("ledger: Leaderboard, News and a got order land on what they became", function()
     local GK = bootLedger()
