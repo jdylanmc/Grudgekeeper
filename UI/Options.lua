@@ -455,10 +455,11 @@ function GK.SettingsChapters()
         -- owner, 2026-11-30). One switch, off, for the whole board (rule 1.1, docs/public-board-rules.md). Its warning
         -- and seal rows come with the warning and the seal; a row that does nothing yet is not shown.
         { group = "GENERAL", name = "Public", title = "Public board",
-          intro = "Kill orders with players on your side outside the guild.",
+          intro = "Kill orders and a weekly leaderboard with players on your side outside the guild.",
           rows = {
             Shared({ kind = "check", key = "publicBoard", label = "Public board",
-              help = "Post and back kill orders with players on your side outside the guild.",
+              help = "Post and back kill orders, and be on the public leaderboard, with players on your side outside "
+                  .. "the guild.",
               get = function() return GK.db.publicBoard == true end,
               set = function(on)
                   if GK.SetPublicBoard then GK.SetPublicBoard(on) else GK.db.publicBoard = on or nil end
@@ -466,8 +467,8 @@ function GK.SettingsChapters()
               end }),
             Fact("Status", BoardSays),
             Ruled(),
-            Note("What goes out: your public orders, the gold you put on others' and your claims, under your name. "
-                .. "Never your kills, deaths, notes or where you are."),
+            Note("What goes out, under your name: your public orders, the gold you put on others', your claims and "
+                .. "your score this week. Never a kill or death one by one, your notes or where you are."),
             Note("Grudgekeeper joins a hidden chat channel only while this is on. What you share: Nothing turns it "
                 .. "off too."),
           } },

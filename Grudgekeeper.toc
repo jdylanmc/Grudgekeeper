@@ -34,6 +34,7 @@ Core\Notes.lua
 Core\Import.lua
 Core\Public.lua
 Core\PublicOrders.lua
+Core\PublicScores.lua
 UI\Letters.lua
 UI\Notice.lua
 Effects\Effects.lua

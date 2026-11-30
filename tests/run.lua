@@ -6923,5 +6923,173 @@ end, {
     { "nothing in", "if share <= 0 or o.owed", "if o.owed", PO },
 })
 
+-- ---------------------------------------------------------------------------
+-- The public leaderboard (Core/PublicScores.lua, rules 6.1-6.6)
+-- ---------------------------------------------------------------------------
+local PS = "Core/PublicScores.lua"
+
+--- A client with the board on, its class a rogue's, and this week's score as given.
+local function scoresOn(week, opts)
+    _G.UnitClass = function() return "Rogue", "ROGUE" end
+    local GK, LIB = boardOn(opts)
+    local w = GK.Week()
+    for k, v in pairs(week or {}) do w[k] = v end
+    return GK, LIB
+end
+
+--- An L as a peer's client makes it: points, kills, assists, deaths this week, and t for the rest.
+local function score(GK, p, k, a, d, t)
+    t = t or {}
+    return signed(GK, "L", 1, t.level or 50, t.class or "WARRIOR", t.week or GK.WeekId(), p, k, a, d, t.side or "A")
+end
+
+--- The L messages we sent since the last look, and forget them.
+local function sentScores()
+    local out = {}
+    for _, m in ipairs(W.boardSent) do
+        if m.text:sub(1, 2) == "L;" then out[#out + 1] = m.text end
+    end
+    W.boardSent = {}
+    return out
+end
+
+controlled("public leaderboard: a peer's row is ranked with ours by points, a newer one replaces it, a hidden player's goes", function()
+    local GK = scoresOn({ p = 30, k = 5, a = 2, d = 1 })
+    W.hearBoard(KARI, score(GK, 40, 6, 1, 2))
+    local rows = GK.PublicScores()
+    eq(#rows, 2)
+    eq(rows[1].who, KARI)
+    eq(rows[1].p, 40)
+    eq(rows[1].c, "WARRIOR")
+    eq(rows[1].l, 50)
+    eq(rows[2].me, true, "ours, under theirs")
+    eq(rows[2].p, 30)
+    W.advance(60)
+    W.hearBoard(KARI, score(GK, 50, 8, 1, 3))
+    eq(GK.PublicScore(KARI).p, 50, "their newer word")
+    eq(GK.PublicScore(KARI).d, 3)
+    GK.PublicHide(KARI)
+    eq(GK.PublicScore(KARI), nil, "hidden by us: off the board")
+    eq(#GK.PublicScores(), 1)
+end, {
+    { "reading L", 'GK.OnPublic("L", OnScore)', "", PS },
+    { "a newer row", "        for _, k in ipairs(NUMS) do r[k] = x[k] end", "", PS },
+    { "hidden players", "and not (GK.PublicHidden and GK.PublicHidden(who))", "", PS },
+})
+
+controlled("public leaderboard: held to the guild's bounds - 9 a kill, 5 an assist, never down, no faster than GROW an hour", function()
+    local GK = scoresOn()
+    -- more points than one kill can make
+    W.hearBoard(KARI, score(GK, 10, 1, 0, 0))
+    eq(GK.PublicScore(KARI), nil, "10 points from one kill")
+    W.hearBoard(KARI, score(GK, 9, 1, 0, 0))
+    eq(GK.PublicScore(KARI), nil, "hidden for the week: not taken in again")
+    W.hearBoard(NICE, score(GK, 14, 1, 1, 0))
+    eq(GK.PublicScore(NICE).p, 14, "9 for the kill and 5 for the assist")
+    -- a number that goes down
+    W.hearBoard(EDVARD, score(GK, 18, 2, 0, 1))
+    eq(GK.PublicScore(EDVARD).p, 18)
+    W.advance(60)
+    W.hearBoard(EDVARD, score(GK, 18, 2, 0, 0))
+    eq(GK.PublicScore(EDVARD), nil, "a death taken back")
+    -- growth: an hour's worth at once, then GROW an hour
+    W.hearBoard("Peer One", score(GK, 20, 3, 0, 0))
+    W.hearBoard("Peer Two", score(GK, 20, 3, 0, 0))
+    W.advance(60)
+    W.hearBoard("Peer One", score(GK, 620, 73, 0, 0))
+    eq(GK.PublicScore("Peer One"), nil, "600 points in a minute")
+    W.advance(2 * 3600)
+    W.hearBoard("Peer Two", score(GK, 520, 63, 0, 0))
+    eq(GK.PublicScore("Peer Two").p, 520, "500 in two hours: within three hours' worth")
+end, {
+    { "points a kill", "    if x.p > kill * x.k + assist * x.a then return false end", "", PS },
+    { "never down", "        if r and x[k] < (r[k] or 0) then return false end", "", PS },
+    { "growth", "        if x[k] - from > GROW[k] * hours then return false end", "", PS },
+})
+
+controlled("public leaderboard: a new row is no bigger than the week so far allows", function()
+    _G.C_DateAndTime = { GetSecondsUntilWeeklyReset = function() return 7 * 24 * 3600 - 2 * 3600 end }
+    local ok, err = pcall(function()
+        local GK = scoresOn()
+        W.hearBoard(KARI, score(GK, 700, 80, 0, 0))
+        eq(GK.PublicScore(KARI), nil, "700 points two hours into the week")
+        W.hearBoard(EDVARD, score(GK, 500, 60, 0, 0))
+        eq(GK.PublicScore(EDVARD).p, 500, "500 is within three hours' worth")
+    end)
+    _G.C_DateAndTime = nil
+    if not ok then error(err, 0) end
+end, {
+    { "the week so far", 'if ok and type(secs) == "number" and not', 'if false and not', PS },
+})
+
+controlled("public leaderboard: not another week's row, a bad number, or one from the other side - that turns it off", function()
+    local GK = scoresOn()
+    W.hearBoard(KARI, score(GK, 10, 2, 0, 0, { week = GK.WeekId() + 1 }))
+    eq(GK.PublicScore(KARI), nil, "another week's")
+    W.hearBoard(EDVARD, score(GK, "x", 2, 0, 0))
+    eq(GK.PublicScore(EDVARD), nil, "not a number")
+    W.hearBoard(NICE, score(GK, 10, 2, 0, 0, { side = "H" }))
+    eq(GK.PublicScore(NICE), nil, "the other side's")
+    eq(GK.PublicStatus().off, "OTHER_SIDE", "the board goes off (rule 8.6)")
+end, {
+    { "this week only", "    if Int(f[5], 0, 2 ^ 31) ~= s.week then return end", "", PS },
+    { "the other side", "    if side ~= Side() then", "    if false then", PS },
+})
+
+controlled("public leaderboard: 100 rows kept, and a new one only in place of a lower one", function()
+    local GK = scoresOn()
+    for i = 1, 100 do W.hearBoard(nameOf("Peer", i), score(GK, i, i, 0, 0)) end
+    eq(#GK.PublicScores(), 101, "100 and ours")
+    W.hearBoard("Peer Low", score(GK, 1, 1, 0, 0))
+    eq(GK.PublicScore("Peer Low"), nil, "no higher than the lowest")
+    W.hearBoard("Peer High", score(GK, 500, 60, 0, 0))
+    eq(GK.PublicScore("Peer High").p, 500, "taken in")
+    eq(GK.PublicScore(nameOf("Peer", 1)), nil, "in the lowest one's place")
+    eq(#GK.PublicScores(), 101)
+end, {
+    { "a hundred", "    if Count(s, false) >= TOP then", "    if false then", PS },
+    { "only a higher", "        if not lowKey or x.p <= low then return end", "        if not lowKey then return end", PS },
+})
+
+controlled("public leaderboard: ours goes when it changed - every 15 minutes near the top, else hourly - and after joining", function()
+    local GK = scoresOn()
+    W.advance(120)
+    eq(#sentScores(), 0, "an empty week says nothing, after joining or later")
+    local w = GK.Week()
+    w.p, w.k = 5, 1
+    W.advance(63)
+    local said = sentScores()
+    eq(#said, 1, "a change goes")
+    assert(said[1]:find("^L;1;60;ROGUE;" .. GK.WeekId() .. ";5;1;0;0;A;%x+$"), said[1])
+    w.p, w.k = 10, 2
+    W.advance(5 * 60)
+    eq(#sentScores(), 0, "not within 15 minutes")
+    W.advance(11 * 60)
+    eq(#sentScores(), 1, "after 15")
+    W.advance(30 * 60)
+    eq(#sentScores(), 0, "unchanged: nothing")
+    -- out of reach of the top 100: hourly
+    for i = 1, 100 do W.hearBoard(nameOf("Peer", i), score(GK, 1000 + i, 130, 0, 0)) end
+    w.p, w.k = 15, 3
+    W.advance(16 * 60)
+    eq(#sentScores(), 0, "far down: not after 15 minutes")
+    W.advance(30 * 60)
+    eq(#sentScores(), 1, "after an hour")
+    -- joining again: ours, changed or not, 60 s after
+    GK.SetPublicBoard(false)
+    GK.SetPublicBoard(true)
+    W.advance(30)
+    eq(#sentScores(), 0, "not at once")
+    W.advance(35)
+    eq(#sentScores(), 1, "60 s after joining")
+end, {
+    { "an empty week", "    if not s or w.p + w.k + w.a + w.d == 0 then return end", "    if not s then return end", PS },
+    { "only a change", "        if text == said.text then return end", "", PS },
+    { "15 minutes", "        if t - said.at < ((not bar or w.p > bar) and SOON or LATER) then return end", "", PS },
+    { "hourly", "and SOON or LATER) then return end", "and SOON or SOON) then return end", PS },
+    { "after joining", "C_Timer.After(AFTER_JOIN, function() SayMine(true) end)",
+      "C_Timer.After(AFTER_JOIN, function() SayMine(false) end)", PS },
+})
+
 say(("\n%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

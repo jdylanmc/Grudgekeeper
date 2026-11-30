@@ -1,6 +1,7 @@
 -- Grudgekeeper - the public board's pages (#21, part of #13): its rows on the Kill orders page (the Public view, while
--- the board is on) and a public order's card on the right page. What is on the board is PublicOrders.lua's; this file
--- only shows it, and hands the card's buttons to it. The rules are numbered in docs/public-board-rules.md.
+-- the board is on) and a public order's card on the right page; and the Leaderboard tab's Public view, with a card for a
+-- stranger's row. What is on the board is PublicOrders.lua's and PublicScores.lua's; this file only shows it, and hands
+-- the cards' buttons to them. The rules are numbered in docs/public-board-rules.md.
 -- Nothing here pops up (rule 1.6): a stranger's order is a row, never a letter, toast, sound or chat line, and the
 -- board never shows where anyone is.
 local ADDON, GK = ...
@@ -193,4 +194,50 @@ function GK.PublicMineOn(key)
         if o.poster == me then return o end
     end
     return nil
+end
+
+-- ---------------------------------------------------------------------------
+-- The public leaderboard (Core/PublicScores.lua): the Leaderboard tab's Public view
+-- ---------------------------------------------------------------------------
+--- The Public view of Leaderboard: this week's rows on our side's board, the top 25 and you at your own place under them
+--- if you are further down (the guild board's way, Window.lua's BoardItems). Your row and a guildie's open their record;
+--- a stranger's opens a card of what they said, with Hide.
+function GK.PublicBoardItems()
+    if not (GK.PublicActive and GK.PublicActive()) then
+        return {}, "The public board is off. Turn it on in Settings, Public board."
+    end
+    local items, max = {}, GK.LIST_MAX or 25
+    for i, r in ipairs(GK.PublicScores and GK.PublicScores() or {}) do
+        if i <= max or r.me then
+            local who = r.who
+            local known = r.me or LIB.KnownGuildie(who)
+            local sub = GK.Describe(r.l, r.c)
+            if not r.me and r.t then sub = (sub ~= "" and (sub .. " - ") or "") .. GK.Ago(r.t) end
+            items[#items + 1] = { key = "pl:" .. who, rank = i, seal = i <= 3 and r.p > 0, name = GK.Show(who),
+                class = r.c, sub = sub, face = { key = who, c = r.c }, c1 = tostring(r.k), c2 = tostring(r.d),
+                c3 = tostring(r.a), right = tostring(r.p), mine = r.me,
+                select = known and { kind = "record", key = who }
+                    or { kind = "card", key = who, make = function() return GK.PublicScoreCard(who) end } }
+        end
+    end
+    return items, "No one on the public board has said a score this week yet."
+end
+
+--- A stranger's row on the public leaderboard, as a card: what they said this week and when, that it is their own
+--- word, and Hide. nil when the row is gone.
+function GK.PublicScoreCard(who)
+    local r = GK.PublicScore and GK.PublicScore(who)
+    if not r or r.me then return nil end
+    local d = { key = who, c = r.c, title = "THIS WEEK - PUBLIC", name = GK.Show(who), info = GK.Describe(r.l, r.c),
+        lines = {}, buttons = {} }
+    local lines = d.lines
+    lines[#lines + 1] = ("Points: %d"):format(r.p)
+    lines[#lines + 1] = ("Kills: %d"):format(r.k)
+    lines[#lines + 1] = ("Assists: %d"):format(r.a)
+    lines[#lines + 1] = ("Deaths: %d"):format(r.d)
+    if r.t then lines[#lines + 1] = "Said: " .. GK.Ago(r.t) end
+    -- rule 6.2: for fun; what is checked is only whether it could be true (rule 6.4, PublicScores.lua)
+    lines[#lines + 1] = "For fun: every number here is their own word."
+    d.buttons[1] = { "Hide " .. FirstName(who), function() GK.PublicHide(who) end }
+    return d
 end

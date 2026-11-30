@@ -217,7 +217,7 @@ function M.boot(opts)
 
     local GK = {}
     for _, file in ipairs({ "Core/Core.lua", "Core/Alts.lua", "Core/Notes.lua", "Core/Import.lua", "Core/Public.lua",
-            "Core/PublicOrders.lua" }) do
+            "Core/PublicOrders.lua", "Core/PublicScores.lua" }) do
         local chunk
         if M.mutate and M.mutate.file == file then
             local f = assert(io.open(M.dir .. file, "rb"))
