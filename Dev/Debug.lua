@@ -909,3 +909,469 @@ end
 
 -- A reload or logout with the panel open: put everything back before the game saves it.
 LIB.On("PLAYER_LOGOUT", Restore)
+
+-- ---------------------------------------------------------------------------
+-- /grudge debug public: the public board's checks one player can make alone (#14; VERIFY.md (d), (f), (h) and
+-- (i)). Each button runs one check and writes what the client answered into the box, to copy out with Ctrl+A,
+-- Ctrl+C. Not test mode, and nothing here touches the guild: it joins and leaves channels of its own, sends one
+-- addon message on each channel you are in, and asks one /who about yourself.
+-- ---------------------------------------------------------------------------
+do
+    local PREFIX = "GKProbe"
+    local CONTROL = "GKProbe1"        -- (f): a custom channel of our own, the control
+    local SLOT, SLOTS = "GKSlot", 12  -- (d): GKSlot1 to GKSlot12, joined and left again
+    local NL = string.char(10)
+    local frame, scroll, box
+    local out = {}
+    local busy = false
+    local collecting = false          -- (d): notices about channels are written down meanwhile
+    local notices, heard, heardJ = {}, {}, {}   -- heardJ: (j)'s messages that came back
+    local whoWaiting                  -- (i): set while a /who waits for its answer
+    local whoLines, whoBlocked = 0, false   -- (i): system lines and a blocked call while it waits
+    local buttons = {}                -- off while a check runs, so a second click doesn't cut in
+
+    local function Add(text)
+        out[#out + 1] = text
+        if not box then return end
+        box:SetText(table.concat(out, NL))
+        C_Timer.After(0, function() scroll:SetVerticalScroll(scroll:GetVerticalScrollRange()) end)
+    end
+
+    local function Secret(v) return issecretvalue ~= nil and issecretvalue(v) end
+
+    local function Ours(name)
+        if type(name) ~= "string" or Secret(name) then return false end
+        return name == CONTROL or name:find("^" .. SLOT .. "%d+$") ~= nil
+    end
+
+    -- "Joined channel" and "Left channel" for our channels stay out of chat, as Campfire's (Campfire/Open.lua).
+    local function NoticeFilter(_, _, notice, _, _, _, _, _, _, _, channelBaseName)
+        if not Ours(channelBaseName) then return false end
+        if collecting and not Secret(notice) then notices[tostring(notice)] = (notices[tostring(notice)] or 0) + 1 end
+        return true
+    end
+    local addFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+    if addFilter then
+        addFilter("CHAT_MSG_CHANNEL_NOTICE", NoticeFilter)
+        addFilter("CHAT_MSG_CHANNEL_NOTICE_USER", NoticeFilter)
+    end
+
+    local function HideFromFrames(name)
+        for i = 1, (NUM_CHAT_WINDOWS or 10) do
+            local f = _G["ChatFrame" .. i]
+            if f and f.RemoveChannel then pcall(f.RemoveChannel, f, name) end
+        end
+    end
+
+    local function Channels()
+        local list = {}
+        for i = 1, 20 do
+            local id, name = GetChannelName(i)
+            if id and id > 0 then list[#list + 1] = { id = id, name = name } end
+        end
+        return list
+    end
+
+    local RESULT = {}
+    for k, v in pairs(Enum and Enum.SendAddonMessageResult or {}) do RESULT[v] = k end
+
+    -- (h): your own GUID at every login and zone change, and every player you target, kept to read later.
+    local function Guid(unit)
+        local g = UnitGUID(unit)
+        if g == nil or Secret(g) then return nil end
+        return g
+    end
+
+    local function Push(list, entry, cap)
+        list[#list + 1] = entry
+        while #list > cap do table.remove(list, 1) end
+    end
+
+    -- Each character its own list: GK.db is the account's, and the first log there mixed two characters, which
+    -- read as one GUID that changed (the owner's run, 2026-11-30). That list is dropped.
+    local function MyName()
+        local first, surname = UnitName("player")
+        if not first or Secret(first) or Secret(surname) then return nil end
+        return (surname and surname ~= "") and (first .. " " .. surname) or first
+    end
+
+    local function MyLog()
+        local name = GK.db and MyName()
+        if not name then return nil end
+        GK.db.devGuids = nil
+        GK.db.devGuidsByChar = GK.db.devGuidsByChar or {}
+        local all = GK.db.devGuidsByChar
+        if not all[name] then
+            local n = 0
+            for _ in pairs(all) do n = n + 1 end
+            if n >= 20 then return nil end
+            all[name] = {}
+        end
+        return all[name], name
+    end
+
+    -- No zone yet right after a loading screen: such a line waits for the next zone change or a click.
+    local function LogGuid()
+        local g, log = Guid("player"), MyLog()
+        local zone = GetZoneText()
+        if not g or not log or not zone or zone == "" or Secret(zone) then return end
+        local last, day = log[#log], date("%Y-%m-%d")
+        if last and last.g == g and last.z == zone and last.d == day then return end
+        Push(log, { g = g, z = zone, d = day, t = time(), b = select(2, GetBuildInfo()) }, 50)
+    end
+
+    local function LogTarget()
+        if not GK.db or not UnitIsPlayer("target") then return end
+        local g = Guid("target")
+        local first, surname = UnitName("target")
+        if not g or not first or Secret(first) or Secret(surname) then return end
+        local name = (surname and surname ~= "") and (first .. " " .. surname) or first
+        GK.db.devGuidsOthers = GK.db.devGuidsOthers or {}
+        local others = GK.db.devGuidsOthers
+        if not others[name] then
+            local n = 0
+            for _ in pairs(others) do n = n + 1 end
+            if n >= 50 then return end
+            others[name] = {}
+        end
+        local list = others[name]
+        if list[#list] and list[#list].g == g then return end
+        Push(list, { g = g, z = GetZoneText() or "?", d = date("%Y-%m-%d"), t = time() }, 10)
+    end
+
+    local events = CreateFrame("Frame")
+    for _, e in ipairs({ "CHAT_MSG_ADDON", "CHAT_MSG_SYSTEM", "UI_ERROR_MESSAGE", "WHO_LIST_UPDATE",
+            "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
+            "PLAYER_TARGET_CHANGED" }) do
+        events:RegisterEvent(e)
+    end
+    events:SetScript("OnEvent", function(_, event, a1, a2)
+        if event == "CHAT_MSG_ADDON" then
+            -- only our own "f<channel number>" counts: cleaned and read as a number, never kept or shown as text
+            if a1 == PREFIX then
+                local kind, n = (GK.Clean(a2, 8) or ""):match("^([fj])(%d+)$")
+                n = tonumber(n)
+                if n and kind == "f" then heard[n] = true elseif n then heardJ[n] = true end
+            end
+        elseif event == "CHAT_MSG_SYSTEM" or event == "UI_ERROR_MESSAGE" then
+            local text = event == "UI_ERROR_MESSAGE" and a2 or a1
+            if collecting and type(text) == "string" and not Secret(text) and text:lower():find("channel") then
+                notices[event .. ": " .. text] = (notices[event .. ": " .. text] or 0) + 1
+            end
+            if whoWaiting and event == "CHAT_MSG_SYSTEM" then whoLines = whoLines + 1 end
+        elseif event == "WHO_LIST_UPDATE" then
+            if whoWaiting then whoWaiting() end
+        elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+            if whoWaiting then whoBlocked = true end
+            if busy then Add(("    %s: %s %s"):format(event, tostring(a1), tostring(a2))) end
+        elseif event == "PLAYER_ENTERING_WORLD" then
+            C_Timer.After(5, LogGuid)         -- the zone's name comes a moment after the loading screen
+        elseif event == "ZONE_CHANGED_NEW_AREA" then
+            LogGuid()                         -- walking into a new zone, no loading screen
+        elseif event == "PLAYER_TARGET_CHANGED" then
+            LogTarget()
+        end
+    end)
+
+    local function Done()
+        busy, collecting = false, false
+        for _, b in ipairs(buttons) do b:Enable() end
+    end
+
+    local function Start(text)
+        if busy then
+            Add("(wait: a check is still running)")
+            return false
+        end
+        busy = true
+        for _, b in ipairs(buttons) do b:Disable() end
+        Add("")
+        Add(text)
+        return true
+    end
+
+    -- (f): one addon message on every channel you are in, and on a custom channel of our own as the control.
+    local function CheckChannels()
+        if not Start("(f) An addon message on each channel you are in, and on " .. CONTROL .. " as the control. "
+            .. "A city is best: Trade is there.") then return end
+        C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+        wipe(heard)
+        JoinTemporaryChannel(CONTROL)
+        C_Timer.After(2, function()
+            HideFromFrames(CONTROL)
+            local sent = {}
+            for _, c in ipairs(Channels()) do
+                local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, "f" .. c.id, "CHANNEL", tostring(c.id))
+                sent[#sent + 1] = { id = c.id, name = c.name, ok = ok, result = result }
+            end
+            C_Timer.After(4, function()
+                for _, s in ipairs(sent) do
+                    local back = heard[s.id] == true
+                    local result = s.ok and (tostring(s.result) .. " " .. (RESULT[s.result] or "")) or ("error " .. tostring(s.result))
+                    Add(("    %d. %s: sent %s, came back %s"):format(s.id, tostring(s.name), result, back and "yes" or "no"))
+                end
+                if #sent == 0 then Add("    you are in no channel at all") end
+                LeaveChannelByName(CONTROL)
+                Done()
+            end)
+        end)
+    end
+
+    -- (j): how many addon messages the game lets through at once on one prefix, and how fast more go after.
+    -- Tiny messages on our own channel; it stops at the first refusal, so it never keeps pushing.
+    local function Sent(ok, r) return ok and (r == 0 or r == true) end
+
+    local function CheckThrottle()
+        if not Start("(j) Up to 30 addon messages at once on " .. CONTROL .. ", stopping at the first refusal, "
+            .. "then one every half second for 10 seconds.") then return end
+        C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+        wipe(heardJ)
+        JoinTemporaryChannel(CONTROL)
+        C_Timer.After(2, function()
+            HideFromFrames(CONTROL)
+            local id = GetChannelName(CONTROL)
+            if not id or id == 0 then
+                Add("    could not join " .. CONTROL)
+                Done()
+                return
+            end
+            -- a while and not a break: smoke_grudgekeeper's control cuts the one break this file already has
+            local burst, refused = 0, nil
+            while burst < 30 and not refused do
+                local ok, r = pcall(C_ChatInfo.SendAddonMessage, PREFIX, "j" .. (burst + 1), "CHANNEL", tostring(id))
+                if Sent(ok, r) then
+                    burst = burst + 1
+                else
+                    refused = ok and (tostring(r) .. " " .. (RESULT[r] or "")) or ("error " .. tostring(r))
+                end
+            end
+            Add(("    at once: %d sent, then %s"):format(burst, refused and ("refused: " .. refused) or "no refusal at all"))
+            local n, later, codes = 30, 0, {}
+            for k = 1, 20 do
+                C_Timer.After(k * 0.5, function()
+                    n = n + 1
+                    local ok, r = pcall(C_ChatInfo.SendAddonMessage, PREFIX, "j" .. n, "CHANNEL", tostring(id))
+                    if Sent(ok, r) then
+                        later = later + 1
+                    else
+                        local key = ok and (tostring(r) .. " " .. (RESULT[r] or "")) or "error"
+                        codes[key] = (codes[key] or 0) + 1
+                    end
+                end)
+            end
+            C_Timer.After(14, function()
+                local back = 0
+                for _ in pairs(heardJ) do back = back + 1 end
+                local no = {}
+                for key, count in pairs(codes) do no[#no + 1] = count .. "x " .. key end
+                Add(("    then one every half second for 10 s: %d of 20 sent%s"):format(later,
+                    #no > 0 and ("; refused " .. table.concat(no, ", ")) or ""))
+                Add(("    came back: %d of the %d the game took"):format(back, burst + later))
+                LeaveChannelByName(CONTROL)
+                Done()
+            end)
+        end)
+    end
+
+    -- (d): join twelve channels of our own, count how many the server let in, and leave them again.
+    local function CheckSlots()
+        local before = #Channels()
+        local active = C_ChatInfo.GetNumActiveChannels and C_ChatInfo.GetNumActiveChannels()
+        if not Start(("(d) You are in %d channels now (GetNumActiveChannels: %s). Joining %s1 to %s%d."):format(
+            before, tostring(active), SLOT, SLOT, SLOTS)) then return end
+        wipe(notices)
+        collecting = true
+        for i = 1, SLOTS do
+            C_Timer.After(i * 0.3, function() JoinTemporaryChannel(SLOT .. i) end)
+        end
+        C_Timer.After(SLOTS * 0.3 + 3, function()
+            local joined = 0
+            for i = 1, SLOTS do
+                local id = GetChannelName(SLOT .. i)
+                if id and id > 0 then joined = joined + 1 end
+            end
+            if joined < SLOTS then
+                Add(("    joined %d of %d: the limit is %d channels"):format(joined, SLOTS, before + joined))
+            else
+                Add(("    joined all %d: no limit up to %d channels"):format(SLOTS, before + joined))
+            end
+            for text, n in pairs(notices) do Add(("    seen %dx: %s"):format(n, text)) end
+            for i = 1, SLOTS do
+                C_Timer.After(i * 0.3, function() LeaveChannelByName(SLOT .. i) end)
+            end
+            C_Timer.After(SLOTS * 0.3 + 3, function()
+                local left = 0
+                for i = 1, SLOTS do
+                    local id = GetChannelName(SLOT .. i)
+                    if id and id > 0 then left = left + 1 end
+                end
+                Add(left == 0 and "    all left again" or ("    still in %d of them: /leave them by hand"):format(left))
+                Done()
+            end)
+        end)
+    end
+
+    -- (i): a /who about yourself, first from the click and then from a timer, which is no keypress.
+    local function WhoText()
+        local n = C_FriendList.GetNumWhoResults and C_FriendList.GetNumWhoResults() or 0
+        local info = n and n > 0 and C_FriendList.GetWhoInfo(1)
+        if not info then return tostring(n) .. " results" end
+        return ("%d results, the first %s, level %s, in %s, guild %s"):format(n, tostring(info.fullName),
+            tostring(info.level), tostring(info.area), tostring(info.fullGuildName))
+    end
+
+    local function WindowText()
+        local shown = (WhoFrame and WhoFrame:IsShown()) or (FriendsFrame and FriendsFrame:IsShown())
+        return shown and "the Who window is open" or "no window open"
+    end
+
+    -- One /who; what came of it is told apart from what an earlier one left behind: the results are compared
+    -- with those before it, and a blocked call is caught while it waits (ADDON_ACTION_BLOCKED).
+    local function AskWho(how, done)
+        local answered, before = false, WhoText()
+        whoLines, whoBlocked = 0, false
+        whoWaiting = function() answered = true end
+        local ok, err = pcall(C_FriendList.SendWho, (WHO_TAG_EXACT or "n-") .. UnitName("player"))
+        C_Timer.After(3, function()
+            whoWaiting = nil
+            local after = WhoText()
+            Add(("    %s: %s; %s; WHO_LIST_UPDATE %s, %d system lines; %s; %s"):format(how,
+                not ok and ("error " .. tostring(err)) or whoBlocked and "BLOCKED" or "not blocked",
+                after == before and ("results as before: " .. after) or ("new results: " .. after),
+                answered and "came" or "did not come", whoLines, WindowText(),
+                "before it: " .. before))
+            if done then done() end
+        end)
+    end
+
+    local function CheckWho()
+        if not Start("(i) A /who about yourself, first from this click, then from a timer.") then return end
+        AskWho("from the click", function()
+            C_Timer.After(6, function()       -- a /who too soon after the last can go unanswered
+                AskWho("from a timer", Done)
+            end)
+        end)
+    end
+
+    -- (h): what the log holds - every change of your GUID, and every player whose GUID changed.
+    local function CheckGuid()
+        if busy then
+            Add("(wait: a check is still running)")
+            return
+        end
+        LogGuid()
+        LogTarget()
+        Add("")
+        local function Kinds(list)
+            local kinds, last = 0, nil
+            for _, e in ipairs(list) do
+                if e.g ~= last then kinds, last = kinds + 1, e.g end
+            end
+            return kinds
+        end
+        local log, me = MyLog()
+        log = log or {}
+        local kinds = Kinds(log)
+        Add(("(h) %s's GUID now: %s. Logged %d times since %s; %s."):format(tostring(me), tostring(Guid("player")),
+            #log, log[1] and log[1].d or "today", kinds <= 1 and "it never changed" or (kinds .. " different, below")))
+        for i, e in ipairs(log) do
+            if i == 1 or i > #log - 5 or e.g ~= log[i - 1].g then
+                Add(("    %s %s, %s, build %s"):format(e.d, e.g, e.z, tostring(e.b)))
+            end
+        end
+        for name, list in pairs(GK.db and GK.db.devGuidsByChar or {}) do
+            if name ~= me then
+                local k = Kinds(list)
+                Add(("    your %s: logged %d times since %s, %s"):format(name, #list, list[1] and list[1].d or "?",
+                    k <= 1 and "never changed" or (k .. " different GUIDs")))
+            end
+        end
+        local seen, changed = 0, 0
+        for name, list in pairs(GK.db and GK.db.devGuidsOthers or {}) do
+            seen = seen + 1
+            if #list > 1 then
+                changed = changed + 1
+                for _, e in ipairs(list) do Add(("    %s: %s %s, %s"):format(name, e.d, e.g, e.z)) end
+            end
+        end
+        Add(("    other players you targeted: %d, and %d of them with another GUID since"):format(seen, changed))
+    end
+
+    local function Build()
+        frame = CreateFrame("Frame", "GrudgekeeperPublicProbe", UIParent)
+        frame:SetSize(640, 440)
+        frame:SetPoint("CENTER")
+        frame:SetFrameStrata("DIALOG")
+        frame:EnableMouse(true)
+        frame:SetMovable(true)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", frame.StartMoving)
+        frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+        local bg = frame:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.06, 0.03, 0.02, 0.94)
+        local title = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 14, -12)
+        title:SetText("Public board checks")
+        local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", -2, -2)
+        close:SetScript("OnClick", function() frame:Hide() end)
+        local actions = { { "Channels (f)", CheckChannels }, { "Channel limit (d)", CheckSlots },
+            { "Who (i)", CheckWho }, { "GUIDs (h)", CheckGuid }, { "Throttle (j)", CheckThrottle } }
+        for i, a in ipairs(actions) do
+            local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+            b:SetSize(118, 22)
+            b:SetPoint("TOPLEFT", 14 + (i - 1) * 122, -40)
+            b:SetText(a[1])
+            local fn = a[2]
+            b:SetScript("OnClick", function()
+                local ok, err = pcall(fn)
+                if not ok then
+                    Done()
+                    Add("error: " .. tostring(err))
+                end
+            end)
+            buttons[#buttons + 1] = b
+        end
+        scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", 14, -72)
+        scroll:SetPoint("BOTTOMRIGHT", -32, 40)
+        box = CreateFrame("EditBox", nil, scroll)
+        box:SetMultiLine(true)
+        box:SetAutoFocus(false)
+        box:SetFontObject(ChatFontNormal)
+        box:SetWidth(590)
+        box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        scroll:SetScrollChild(box)
+        local copy = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        copy:SetSize(110, 22)
+        copy:SetPoint("BOTTOMLEFT", 14, 10)
+        copy:SetText("Select all")
+        copy:SetScript("OnClick", function()
+            box:SetFocus()
+            box:HighlightText()
+        end)
+        local hint = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        hint:SetPoint("LEFT", copy, "RIGHT", 10, 0)
+        hint:SetText("Then Ctrl+C, and paste it to us. Run (f) in a city.")
+        if LIB.RegisterPopup then
+            LIB.RegisterPopup(frame)
+        elseif UISpecialFrames then
+            tinsert(UISpecialFrames, "GrudgekeeperPublicProbe")
+        end
+        box:SetText(table.concat(out, NL))
+    end
+
+    --- /grudge debug public: open the checks window.
+    function GK.PublicProbe()
+        if not frame then
+            Build()
+            local _, build = GetBuildInfo()
+            Add(("Grudgekeeper public board checks, %s, build %s, %s (%s), %s"):format(date("%Y-%m-%d %H:%M"),
+                tostring(build), tostring(UnitName("player")), tostring(UnitFactionGroup("player")),
+                tostring(GetZoneText())))
+        end
+        frame:Show()
+        frame:Raise()
+    end
+end
