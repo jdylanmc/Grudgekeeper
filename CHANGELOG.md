@@ -2,7 +2,7 @@
 
 ## 1.15.0
 
-- **One Guild tab.** Leaderboard and News are one tab, Guild, second in the row as the leaderboard was, with This week, All time and News across the top. News still has Only mine. By dakristia.
+- **Leaderboard and News are one tab.** The Leaderboard tab, second in the row, has This week, All time and News across the top. News still has Only mine. By dakristia.
 - **Kill orders: Guild, Mine, Done.** Guild is every open order, as All was. Bounties is gone: orders with gold already lead the list, above a line. Done lists the kill orders the guild got in the last week, with who got them, where and when, and a click shows the bounty, how many helped, the order and who put gold in it. It takes the place of the News's Kill orders view. By dakristia.
 - **Shame and Kudos are one tab: Karma.** The two lists stay apart: Shame and Kudos are the two views at the top of the page, each with its own button and players, and a card opened from elsewhere finds its row in either. The ledger has one tab fewer. `/grudge notes` opens Karma on Shame and `/grudge kudos` on Kudos.
 - **No Shame or Kudos on an enemy.** Right-clicking an enemy's name in chat, or their target in a unit frame addon that opens the same menu, showed Put on Shame, Give kudos and the profile, which are for players on your side. Now an enemy gets none of them there. Grudgekeeper tells an enemy by their target, by who wrote the chat line, or by a fight or a race it has seen.

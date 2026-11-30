@@ -293,7 +293,7 @@ local NEWS_WORDS = {
         "I've started writing down assists. Help a groupmate bring someone down, and part of the blood is yours.",
         "",
         "Avenging a fallen guildie pays when you come back for the killer - not in the fight where they fell.",
-    }, "seal_red", "Leaderboard", function() GK.OpenLedgerView("Guild", "board") end },
+    }, "seal_red", "Leaderboard", function() GK.OpenLedgerView("Leaderboard", "board") end },
     ["1.5.0"] = { "Eyes on them", {
         "Put an enemy in your Death Note, and I'll tell you when they come near. You'll know them by the eye over their head.",
         "",
@@ -322,7 +322,7 @@ local NEWS_WORDS = {
         "Every kill spree has a fanfare of its own now, and when you earn a new title, the whole guild hears it.",
         "",
         "I've added rungs to the ladder as well. The last ones are further off than they were - you'll have to earn them.",
-    }, "seal_red", "Leaderboard", function() GK.OpenLedgerView("Guild", "board") end },
+    }, "seal_red", "Leaderboard", function() GK.OpenLedgerView("Leaderboard", "board") end },
     -- From 1.12.0 an update's letter opens its patch notes (GK.OpenPatchNotes, below) in place of a scroll: these
     -- words stand only where a scroll is drawn anyway (a picture of it, a test).
     ["1.12.0"] = { "Patch notes", {
@@ -432,6 +432,8 @@ local PATCH_NOTES = {
               "Renamed before this update? Type /grudge renamed followed by the old name." },
         } },
         { "Changed", {
+            { "Leaderboard", "Leaderboard and News are one tab now. Pick This week, All time or News at the top of it." },
+            { "Kill orders", "Its views are Guild, Mine and Done. Done lists the orders the guild got in the last week." },
             { "Karma", "Shame and Kudos are one tab now, called Karma. Pick Shame or Kudos at the top of its page." },
             { "Post a kill order", "Kill orders that are already open are listed first, so you can add gold to one instead of posting it twice. To post a new one, type the full name: first name and surname." },
             { "Death Note targeting warning", "Marked BETA under Settings, Warnings. It relies on enemy nameplates and hasn't been fully tested yet." },
@@ -782,7 +784,7 @@ local function NoteContent(L)
             closing = nil                                -- what he says last goes with the title
         end
         p[#p + 1] = stand
-        action = { "Leaderboard", function() GK.OpenLedgerView("Guild", "board") end }
+        action = { "Leaderboard", function() GK.OpenLedgerView("Leaderboard", "board") end }
         return L.title and ("Rise, " .. L.title) or "Blood drawn", p, closing, "seal_red", false, action
     elseif L.kind == "slain" then
         -- the name alone: the portrait and its badge say what they are, and "Gærd Balle, a level 27 Troll

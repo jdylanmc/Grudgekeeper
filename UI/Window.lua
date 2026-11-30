@@ -1,7 +1,7 @@
 -- Grudgekeeper - the window (/grudge, the minimap button): the Grudgekeeper's ledger, a sheet of parchment
 -- in the game's own frame (SettingsFrameTemplate, which Forever draws in bronze), as Guildhall's window is.
---   The game's tabs under the frame, one per page of GK.LedgerPages: Kill orders, Guild (the leaderboard and
---   the News), Death Note, Grudges and You, then a step apart Karma (NotesUI.lua adds it, with Shame and Kudos
+--   The game's tabs under the frame, one per page of GK.LedgerPages: Kill orders, Leaderboard (with the
+--   News), Death Note, Grudges and You, then a step apart Karma (NotesUI.lua adds it, with Shame and Kudos
 --   as its views).
 --   On the left that page's table; on the right the row you clicked - an enemy's wanted poster, a
 --   guildie's record (Profile.lua writes both, for here and the Inspect tab). Whatever opens a player's
@@ -987,7 +987,7 @@ GK.LedgerPages = {
     -- number (GK.OpenWindow(2)) still finds it. Only the News has Only mine and a max: the board keeps you under
     -- its top LIST_MAX at your own place (BoardItems), and its headings sort nothing. The first row is chosen by
     -- itself.
-    { name = "Guild", icon = MEDIA .. "rank_1", sortable = true,
+    { name = "Leaderboard", icon = MEDIA .. "rank_1", sortable = true,
       max = function() return guildView == "news" and LIST_MAX or nil end,
       views = { "week", "all" },                            -- where a guildie's card looks (GK.ShowInLedger)
       keepView = true,                                      -- ...the one that is up first (RowAtHome)
@@ -3656,13 +3656,14 @@ function GK.OpenWindow(page)
     Refresh()
 end
 
--- The pages that became the Guild tab's views on 2026-11-29 (#16), by their old names: what opens one by name
--- lands on what it became (GK.OpenLedgerView).
-local MERGED = { Leaderboard = "board", News = "news" }
+-- The pages that became the Leaderboard tab's views on 2026-11-29 (#16), by their old names: what opens one by name
+-- lands on what it became (GK.OpenLedgerView). "Guild" was the tab's name until 2026-11-30, when the public board's
+-- leaderboard came beside the guild's and it took back its own (#28, the owner).
+local MERGED = { News = "news", Guild = "board" }
 
 --- A page by its name ("Grudges"): past the first two, a page's number can move (GK.AddLedgerPage).
 function GK.OpenLedgerPage(name)
-    if MERGED[name] then return GK.OpenLedgerView("Guild", MERGED[name]) end
+    if MERGED[name] then return GK.OpenLedgerView("Leaderboard", MERGED[name]) end
     for i, def in ipairs(GK.LedgerPages) do
         if def.name == name then return GK.OpenWindow(i) end
     end
@@ -3724,14 +3725,14 @@ function GK.ShowLedgerSettings()
     Refresh()
 end
 
---- The ledger at a page found by its name, in one of its views: Grudges' "me", "killed" or "guild"; Guild's
+--- The ledger at a page found by its name, in one of its views: Grudges' "me", "killed" or "guild"; Leaderboard's
 --- "week", "all", "news", or "board" (the leaderboard, on the week or all time as it was); Kill orders' "guild",
 --- "mine" or "done". The News's old "orders" view is Kill orders' Done.
 function GK.OpenLedgerView(name, view)
     if name == "News" and view == "orders" then name, view = "Kill orders", "done" end
-    if MERGED[name] then name, view = "Guild", MERGED[name] end
+    if MERGED[name] then name, view = "Leaderboard", MERGED[name] end
     if name == "Grudges" then grudgesView = (view == "guild" or view == "killed") and view or "me" end
-    if name == "Guild" then
+    if name == "Leaderboard" then
         if view == "board" then guildView = guildView == "all" and "all" or "week"
         else guildView = (view == "all" or view == "news") and view or "week" end
     end
@@ -3741,9 +3742,9 @@ end
 
 -- Where a card opened from outside the book looks for a row about them, after the page that is up: an
 -- enemy on your Death list, then your Grudges, who killed you and who killed the guild (an open order on them
--- goes first of all, GK.ShowInLedger); a guildie or you on the You page (yours) and the Guild tab's leaderboard;
+-- goes first of all, GK.ShowInLedger); a guildie or you on the You page (yours) and the leaderboard;
 -- a note's card on the lists it is from.
-local HOMES = { poster = { "Death Note", "Grudges" }, record = { "You", "Guild" },
+local HOMES = { poster = { "Death Note", "Grudges" }, record = { "You", "Leaderboard" },
     card = { "Karma" } }                 -- both its views (RowAtHome)
 
 --- Is this row about whom the spec is: the same kind of card, on the same player (GK.SameName: another

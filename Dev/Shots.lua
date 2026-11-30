@@ -414,13 +414,13 @@ end
 -- { file name, button, open the view and return the frames the picture takes in, seconds to settle }
 local SHOTS = {
     { "orders", "Kill orders", Ledger("Kill orders", { "o", "bounty" }, false) },
-    { "leaderboard", "Leaderboard", Ledger("Guild", { "b", "top" }, false, true) },
+    { "leaderboard", "Leaderboard", Ledger("Leaderboard", { "b", "top" }, false, true) },
     { "death-note", "Death Note", Ledger("Death Note", nil, false) },
     -- the one you owe most on the card: Killed me is who you owe first
     { "grudges", "Grudges", Ledger("Grudges", { "f", "wanted" }, false, nil, "me") },
     { "killed-us", "Killed us", Ledger("Grudges", { "w", "wanted" }, false, nil, "killed") },
     { "versus", "Versus", Ledger("Grudges", nil, false, nil, "guild") },
-    { "news", "News", Ledger("Guild", nil, false, nil, "news") },
+    { "news", "News", Ledger("Leaderboard", nil, false, nil, "news") },
     { "shame", "Shame", Ledger("Karma", { "p", "shame" }, false, nil, "watch") },
     { "kudos", "Kudos", Ledger("Karma", { "p", "kudos" }, false, nil, "kudos") },
     { "folded", "Folded ledger", Ledger("Kill orders", { "o", "bounty" }, true) },
