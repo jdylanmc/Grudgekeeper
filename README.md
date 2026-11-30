@@ -3,8 +3,8 @@
 World PvP score-keeping for WoW: Forever: who you killed, who killed you and how often, a guild
 leaderboard, and kill orders with a bounty on them.
 
-- `/grudge` opens the window: kill orders, the leaderboard, your Death Note, the grudges, the guild's news
-  and your own page. Letters and the settings are the two red buttons beside the X.
+- `/grudge` opens the window: kill orders, the leaderboard, your Death Note, the grudges, the guild's news,
+  your own page and Karma, where Shame and Kudos are its two views. Letters and the settings are the two red buttons beside the X.
 - The kill orders page lists the open orders: those with gold first, the biggest first, then those with
   none, the newest first, with how long ago each was posted.
 - The kill orders page has **All**, **Bounties** and **Mine** under its title. An order is a letter, a warning and a pin when it has gold on it, is a friend's, or is about you
@@ -89,7 +89,7 @@ leaderboard, and kill orders with a bounty on them.
   ledger: you this week, the biggest kill orders, the leaderboard, and guild chat to read and write in.
   Click one of the game's tabs to have the guild window back.
 - Right-click a player on your own side and pick **Put on Shame** or **Give kudos**, with a tag. A note in
-  words is written in the ledger: the action at the top of Shame or Kudos, or **Add a note** on their notes'
+  words is written in the ledger: the action at the top of Karma, on Shame or Kudos, or **Add a note** on their notes'
   card.
   `/grudge note`, `/grudge shame` and `/grudge kudos` do the same from chat. The notes
   came from Guild Grudge, by dakristia; `/grudge import` takes over its saved notes.

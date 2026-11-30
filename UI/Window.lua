@@ -1,7 +1,7 @@
 -- Grudgekeeper - the window (/grudge, the minimap button): the Grudgekeeper's ledger, a sheet of parchment
 -- in the game's own frame (SettingsFrameTemplate, which Forever draws in bronze), as Guildhall's window is.
 --   The game's tabs under the frame, one per page of GK.LedgerPages: Kill orders, Leaderboard, Death list,
---   Grudges, News and You, then a step apart Shame and Kudos (NotesUI.lua adds those two lists).
+--   Grudges, News and You, then a step apart Karma (NotesUI.lua adds it, with Shame and Kudos as its views).
 --   On the left that page's table; on the right the row you clicked - an enemy's wanted poster, a
 --   guildie's record (Profile.lua writes both, for here and the Inspect tab). Whatever opens a player's
 --   card from outside the book opens it here (GK.ShowInLedger).
