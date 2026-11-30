@@ -404,6 +404,8 @@ end
 
 local function OrderItems()
     if ordersPage.view == "done" then return DoneItems() end
+    -- the public board's orders, a view of their own while the board is on (PublicBoard.lua, rule 7.1)
+    if ordersPage.view == "public" and GK.PublicItems then return GK.PublicItems() end
     local items, me = {}, LIB.Me()
     local gold, free = {}, {}
     for _, o in ipairs(GK.OpenOrders()) do
@@ -968,10 +970,17 @@ GK.LedgerPages = {
       add = { text = "Post a kill order", kind = "order" },
       setView = function(view) ordersPage.view = view end,
       links = function()
+          -- Public only while the public board is on (rule 7.3); turned off on it, the page goes back to Guild
+          local public = GK.PublicActive ~= nil and GK.PublicActive()
+          if ordersPage.view == "public" and not public then ordersPage.view = "guild" end
           local v = ordersPage.view
-          return { { text = "Guild", on = v == "guild", click = function() ordersPage.view = "guild" end },
-                   { text = "Mine", on = v == "mine", click = function() ordersPage.view = "mine" end },
-                   { text = "Done", on = v == "done", click = function() ordersPage.view = "done" end } }
+          local links = { { text = "Guild", on = v == "guild", click = function() ordersPage.view = "guild" end } }
+          if public then
+              links[#links + 1] = { text = "Public", on = v == "public", click = function() ordersPage.view = "public" end }
+          end
+          links[#links + 1] = { text = "Mine", on = v == "mine", click = function() ordersPage.view = "mine" end }
+          links[#links + 1] = { text = "Done", on = v == "done", click = function() ordersPage.view = "done" end }
+          return links
       end,
       -- under the list, so nobody takes Done for all there is
       foot = function()
