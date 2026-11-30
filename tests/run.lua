@@ -3251,7 +3251,7 @@ test("what's new: short notes from him about no one, each with a button to where
         ["1.12.0"] = { "Patch notes", "A new version of Grudgekeeper is here", "Patch notes" },
         ["1.13.0"] = { "Patch notes", "a quick setup for your settings", "Patch notes" },
         ["1.14.0"] = { "Patch notes", "your grudges across all your characters", "Patch notes" },
-        ["1.15.0"] = { "Patch notes", "pay your bounties before you post again", "Patch notes" } }
+        ["1.15.0"] = { "Patch notes", "pay the bounties you owe", "Patch notes" } }
     for id, w in pairs(want) do
         local d = GK.LetterContent({ id = 1, kind = "news", news = id })
         eq(d.note, true, id)

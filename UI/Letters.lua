@@ -341,7 +341,7 @@ local NEWS_WORDS = {
         "The patch notes say what is new.",
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.14.0") end },
     ["1.15.0"] = { "Patch notes", {
-        "A new version of Grudgekeeper is here: pay your bounties before you post again, and a renamed character keeps its score.",
+        "A new version of Grudgekeeper is here: pay the bounties you owe before you post new kill orders, and keep your score when you rename a character.",
         "",
         "The patch notes say what is new.",
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.15.0") end },
@@ -426,14 +426,16 @@ local PATCH_NOTES = {
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
     ["1.15.0"] = { "30 November 2026", {
         { "New", {
-            { "Pay your bounties", "Owe a bounty for three days without a word, and you can't post new kill orders until you have paid." },
-            { "Renamed", "A renamed character keeps its score, grudges and Death Note. Renamed before this version? Type /grudge renamed and the old name." },
+            { "Unpaid bounties", "If you still owe a bounty three days after the kill order was fulfilled, you can't post new kill orders until you have paid it.",
+              "Gold you send the hunter by mail or in a trade is marked as paid by itself." },
+            { "Renaming a character", "Your score, grudges and Death Note now stay with a character when it changes its name.",
+              "Renamed before this update? Type /grudge renamed followed by the old name." },
         } },
         { "Changed", {
-            { "Post a kill order", "The orders already up come first, to add to. A new one needs the whole name, first name and surname." },
-            { "Targeting warning", "Marked as in beta under Warnings: it has not been seen working in the game yet." },
-            { "Pet damage", "An enemy only your pet hurt should now give you an assist." },
-            { "Names", "Cyrillic, Korean and Chinese names show on splashes and toasts, and Skyborne have their face." },
+            { "Post a kill order", "Kill orders that are already open are listed first, so you can add gold to one instead of posting it twice. To post a new one, type the full name: first name and surname." },
+            { "Death Note targeting warning", "Marked BETA under Settings, Warnings. It relies on enemy nameplates and hasn't been fully tested yet." },
+            { "Pet kills", "Damage done by your pet now counts toward an assist." },
+            { "Names", "Cyrillic, Korean and Chinese names now show on splashes and toasts, and Skyborne players show their race portrait on letters and cards." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }
