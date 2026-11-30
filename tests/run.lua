@@ -5436,17 +5436,64 @@ test("rename: the renamed character takes its record, grudges and Death Note at 
     eq(N.Store().board["Kari"], nil, "nor a row on the guild's board")
 end)
 
-test("rename: a record that already has a score keeps it, and the old name still goes", function()
+test("rename: a record the new name played adds the old one, grudge by grudge, even with an entry of its own (#35)", function()
     local _, sa = beforeRename(true)
-    local N = altBoot("Edvard", { db = sa.db, char = { points = 5, kills = 1, deaths = 0, assists = 0 } }, nil,
-        RENAMED_GUID)
-    eq(N.char.points, 5, "the file copied by hand wins")
-    eq(N.db.alts["Kari"], nil)
+    -- Edvard played after the rename on an older version: an entry of his own, a kill, Gank Master once more,
+    -- and somebody new
+    sa.db.alts["Edvard"] = { name = "Edvard", side = "Alliance" }
+    local N = altBoot("Edvard", { db = sa.db, char = { points = 5, kills = 1, deaths = 1, assists = 0,
+        foes = { ["Gank Master"] = { n = "Gank Master", k = 1, d = 0, last = B + 50, lastKill = B + 50 },
+            ["Nina Nice"] = { n = "Nina Nice", k = 0, d = 1, last = B + 40, lastDeath = B + 40 } } } },
+        nil, RENAMED_GUID)
+    eq(N.char.points .. "/" .. N.char.kills .. "/" .. N.char.deaths .. "/" .. N.char.assists, "55/11/4/2",
+        "before the rename and after it, added up")
+    local gm = N.char.foes["Gank Master"]
+    eq(gm.k .. "/" .. gm.d .. "/" .. gm.last, "5/6/" .. (B + 50), "a grudge under both names: counts added, the later time")
+    eq(N.char.foes["Nina Nice"].d, 1, "one met only since stays")
+    eq(N.char.tracked["Pølse Hans"] ~= nil, true, "the Death Note joins")
+    eq(N.db.alts["Kari"], nil, "and the old name goes")
+    eq(N.IsRenamedFrom("Kari"), true, "remembered as ours")
     -- another character's GUID: no rename
     local _, sb = beforeRename(true)
     local O = altBoot("Edvard", { db = sb.db })
     eq(O.char.points, 0)
     eq(O.db.alts["Kari"] ~= nil, true, "another character is left alone")
+end)
+
+test("rename: the old file copied over by hand is kept as it is, never added twice (#35)", function()
+    local _, sa = beforeRename(true)
+    -- Kari's own saved file, copied into Edvard's folder with the game closed (the way round before the fix)
+    local N = altBoot("Edvard", { db = sa.db, char = { points = 50, kills = 10, deaths = 3, assists = 2,
+        foes = { ["Gank Master"] = { n = "Gank Master", c = "ROGUE", r = "Human", l = 60, k = 4, d = 6, last = B + 10 } },
+        tracked = { ["Pølse Hans"] = { t = B, c = "WARRIOR" } } } }, nil, RENAMED_GUID)
+    eq(N.char.points .. "/" .. N.char.kills .. "/" .. N.char.deaths, "50/10/3", "once, not twice")
+    eq(N.char.foes["Gank Master"].d, 6)
+    eq(N.db.alts["Kari"], nil, "the old name still goes")
+end)
+
+test("rename by hand: with nothing kept of the old name, it says so rather than claim it came (#35)", function()
+    local _, sa = altBoot("Kari", nil, nil, RENAMED_GUID)        -- an entry with no score, grudge or row anywhere
+    sa.db.alts["Kari"].score, sa.db.alts["Kari"].guid, sa.db.alts["Kari"].copy = nil, nil, nil
+    local N = altBoot("Edvard", { db = sa.db }, nil, "Player-1-0B0B0B0B")
+    SlashCmdList.GRUDGEKEEPER("renamed Kari")
+    assert(W.printed[#W.printed]:find("nothing of Kari's was kept", 1, true), W.printed[#W.printed])
+    eq(N.db.alts["Kari"], nil, "the old name still goes")
+end)
+
+test("rename: a guildie's relay doesn't put the old name back on our board (#35)", function()
+    local _, sa = beforeRename(true)
+    local N = altBoot("Edvard", { db = sa.db }, nil, RENAMED_GUID)
+    eq(N.Store().board["Kari"], nil, "gone at the takeover")
+    assert(loadfile(W.dir .. "Core/Guild.lua"))("Grudgekeeper", N)
+    local week = N.WeekId()
+    N.ReceiveForTest("Grudgekeeper", msg("R", 1, "Kari", 40, 8, 2, 60, "ROGUE", 5, 1, 0, week, 1, 5, 0, 0, "", "",
+        "Orc", 2, time() - 100, 1, 0), "GUILD", "Hans")
+    eq(N.Store().board["Kari"], nil, "a relay of the old name is not taken back")
+    N.ReceiveForTest("Grudgekeeper", msg("R", 1, "Nina", 40, 8, 2, 60, "ROGUE", 5, 1, 0, week, 1, 5, 0, 0, "", "",
+        "Orc", 2, time() - 100, 1, 0), "GUILD", "Hans")
+    eq(N.Store().board["Nina"] ~= nil, true, "anyone else's is")
+    W.advance(61 * 24 * 3600)
+    eq(N.IsRenamedFrom("Kari"), false, "after 60 days the name is free again")
 end)
 
 test("rename by hand: /grudge renamed brings an old name over from its board row, and refuses another's", function()
