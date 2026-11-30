@@ -2555,6 +2555,148 @@ test("an order's poster written as '-' names no order and raises no Lua error", 
     eq(o.Aaa.state, "o", "Kari's order untouched")
 end)
 
+-- ---------------------------------------------------------------------------
+-- The debts (#18, choice 11, 2026-11-29): every client that heard an order got keeps what is owed, and decides from
+-- both sides' words - the payer's Y and the hunter's I (received or not). No Y after three days and no "received"
+-- stops the payer's new orders; Y with "not received" is a dispute, kept and never a lock.
+-- ---------------------------------------------------------------------------
+local DAYS3 = 3 * 86400 + 60
+
+--- Kari posts a new open order with this id; the order as we keep it, or nil when it was dropped.
+local function kariPosts(GK, id, name)
+    local now = time()
+    GK.ReceiveForTest("Grudgekeeper", msg("C", 1, id, name .. "-Realm", "ROGUE", "Orc", 35, "", 0, now, now + 86400,
+        "o", "", ""), "GUILD", KARI)
+    return GK.Store().orders[KARI .. "#" .. id]
+end
+
+local function edvardGets(GK, id)
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, id, "Hillsbrad Foothills", ""), "GUILD", EDVARD)
+end
+
+test("debts: a guildie who has owed a bounty three days with no word of paying posts no new order", function()
+    local GK = bootOrders()
+    kariOrders(GK, "Aaa")
+    edvardGets(GK, 101)
+    assert(kariPosts(GK, 104, "Ddd"), "inside three days: a new order of hers is kept")
+    W.advance(DAYS3)
+    eq(#GK.Unpaid(KARI), 1, "her 20s to Edvard stands owed")
+    eq(kariPosts(GK, 105, "Eee"), nil, "past three days with no word of paying: her new order is dropped")
+    GK.ReceiveForTest("Grudgekeeper", msg("Y", 1, KARI, 101, EDVARD), "GUILD", KARI)
+    eq(#GK.Unpaid(KARI), 0, "she says she paid Edvard")
+    assert(kariPosts(GK, 106, "Fff"), "paid for now: her new order is kept, though Edvard has said nothing yet")
+end)
+
+test("debts: the hunter's word that it came frees the payer, and nobody else's word does", function()
+    local GK = bootOrders()
+    local o = kariOrders(GK, "Aaa")
+    edvardGets(GK, 101)
+    W.advance(DAYS3)
+    GK.ReceiveForTest("Grudgekeeper", msg("I", 1, KARI, 101, KARI, "r"), "GUILD", GANK)
+    eq(GK.GotWord(o.Aaa, KARI, GANK), nil, "one who didn't get the target says nothing about it")
+    eq(kariPosts(GK, 105, "Eee"), nil, "still locked")
+    GK.ReceiveForTest("Grudgekeeper", msg("I", 1, KARI, 101, KARI, "r"), "GUILD", EDVARD)
+    eq(GK.GotWord(o.Aaa, KARI, EDVARD), "r")
+    assert(kariPosts(GK, 106, "Fff"), "Edvard says it came, with no Y from her (paid from another character): free")
+    GK.ReceiveForTest("Grudgekeeper", msg("I", 1, KARI, 101, KARI, "n"), "GUILD", EDVARD)
+    eq(GK.GotWord(o.Aaa, KARI, EDVARD), "r", "received is never undone by a later not received")
+end)
+
+test("debts: paid and not received is a dispute, kept, never a lock, and ends when it comes", function()
+    local GK = bootOrders()
+    local o = kariOrders(GK, "Aaa")
+    edvardGets(GK, 101)
+    GK.ReceiveForTest("Grudgekeeper", msg("Y", 1, KARI, 101, EDVARD), "GUILD", KARI)
+    W.advance(DAYS3)
+    GK.ReceiveForTest("Grudgekeeper", msg("I", 1, KARI, 101, KARI, "n"), "GUILD", EDVARD)
+    local d = GK.db.disputes and GK.db.disputes[o.Aaa.key .. "|" .. KARI .. "|" .. EDVARD]
+    assert(d, "the dispute is kept")
+    eq(d.payer .. "/" .. d.hunter .. "/" .. d.share, KARI .. "/" .. EDVARD .. "/2000")
+    assert(d.paidSaid and d.notSaid, "with when each side said it")
+    assert(kariPosts(GK, 105, "Eee"), "a dispute is no lock")
+    GK.ReceiveForTest("Grudgekeeper", msg("I", 1, KARI, 101, KARI, "r"), "GUILD", EDVARD)
+    eq(d.ended, "received", "it came after all: the dispute says how it ended")
+end)
+
+test("debts: not received first and the payer's Y after it is the same dispute", function()
+    local GK = bootOrders()
+    local o = kariOrders(GK, "Aaa")
+    edvardGets(GK, 101)
+    W.advance(DAYS3)
+    GK.ReceiveForTest("Grudgekeeper", msg("I", 1, KARI, 101, KARI, "n"), "GUILD", EDVARD)
+    eq(kariPosts(GK, 105, "Eee"), nil, "nothing from her and not received: locked")
+    eq(GK.db.disputes and GK.db.disputes[o.Aaa.key .. "|" .. KARI .. "|" .. EDVARD], nil, "no Y yet: no dispute")
+    GK.ReceiveForTest("Grudgekeeper", msg("Y", 1, KARI, 101, EDVARD), "GUILD", KARI)
+    assert(GK.db.disputes[o.Aaa.key .. "|" .. KARI .. "|" .. EDVARD], "her Y against his not received: a dispute")
+    assert(kariPosts(GK, 106, "Fff"), "and no lock")
+end)
+
+test("debts: our own new order is refused while we owe past three days, and says whom to pay", function()
+    local GK = bootOrders()
+    GK.FaceOf = function() return {} end              -- Sightings.lua's, not loaded here
+    local mine = GK.PostOrder({ key = "Aaa", c = "ROGUE", r = "Orc", l = 35 }, 2000)
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, ME, mine.id, "Hillsbrad Foothills", ""), "GUILD", EDVARD)
+    eq(mine.state, "d")
+    W.advance(DAYS3)
+    local o, why = GK.PostOrder({ key = "Bbb", c = "MAGE", r = "Troll", l = 40 }, 0)
+    eq(o, nil, "not sent")
+    assert(why and why:find("You owe Edvard", 1, true), "says whom: " .. tostring(why))
+    GK.PayShare(mine)
+    assert(GK.PostOrder({ key = "Bbb", c = "MAGE", r = "Troll", l = 40 }, 0), "paid: posted")
+end)
+
+test("debts: money from one who owes us is said received, the oldest part first, a part short waiting", function()
+    local GK = bootOrders()
+    W.LIB.Debounce = function() end                   -- our row after the kill: not this test's
+    local o = kariOrders(GK, "Aaa", "Bbb")
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", ""), "GUILD", ME)
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 102, "Arathi Highlands", ""), "GUILD", ME)
+    o.Aaa.doneAt, o.Bbb.doneAt = time() - 7200, time() - 60
+    eq(#GK.OwedToMe(), 2, "Kari owes us twice")
+    W.takeSent()
+    GK.GotMoney(EDVARD, 5000)
+    eq(#W.takeSent(), 0, "money from one who owes us nothing settles nothing")
+    GK.GotMoney(KARI, 3000)
+    eq(GK.GotWord(o.Aaa, KARI, ME), "r", "the older part came")
+    eq(GK.GotWord(o.Bbb, KARI, ME), nil, "the newer one not yet")
+    eq(GK.char.gotCredit[KARI], 1000, "the 10s left over waits toward it")
+    local sent = W.takeSent()
+    eq(#sent, 1)
+    eq(sent[1].text, msg("I", 1, KARI, 101, KARI, "r"), "said to the guild")
+    GK.GotMoney(KARI, 1000)
+    eq(GK.GotWord(o.Bbb, KARI, ME), "r", "the rest came: the newer part too")
+    eq(GK.char.gotCredit[KARI], nil)
+    -- said again in our answer to a guildie who logs in, like a Y
+    W.takeSent()
+    GK.ReceiveForTest("Grudgekeeper", msg("Q", 1), "GUILD", EDVARD)
+    W.advance(10)
+    local again = false
+    for _, m in ipairs(W.takeSent()) do
+        if m.text == msg("I", 1, KARI, 101, KARI, "r") then again = true end
+    end
+    assert(again, "our word as a hunter goes in the answer")
+end)
+
+test("debts: the mailbox read a day after the payer said paid, nothing from them waiting: not received", function()
+    local GK = bootOrders()
+    local o = kariOrders(GK, "Aaa")
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", ""), "GUILD", ME)
+    local none = function() return false end
+    GK.InboxRead(none)
+    eq(GK.GotWord(o.Aaa, KARI, ME), nil, "she hasn't said she paid: nothing to say")
+    GK.ReceiveForTest("Grudgekeeper", msg("Y", 1, KARI, 101, ME), "GUILD", KARI)
+    GK.InboxRead(none)
+    eq(GK.GotWord(o.Aaa, KARI, ME), nil, "inside a day: the letter may be on its way")
+    W.advance(86400 + 1)
+    GK.InboxRead(function(name) return name == KARI end)
+    eq(GK.GotWord(o.Aaa, KARI, ME), nil, "a letter with money from her is waiting: not yet")
+    W.takeSent()
+    GK.InboxRead(none)
+    eq(GK.GotWord(o.Aaa, KARI, ME), "n", "a day on, nothing from her: not received")
+    eq(W.takeSent()[1].text, msg("I", 1, KARI, 101, KARI, "n"))
+    assert(GK.db.disputes and GK.db.disputes[o.Aaa.key .. "|" .. KARI .. "|" .. ME], "her Y and our n: a dispute")
+end)
+
 test("fulfilled lately: the orders somebody got in the last day, the latest first - no other closed one", function()
     local GK = bootOrders()
     local o = kariOrders(GK, "Aaa", "Bbb", "Ccc", "Ddd", "Eee")
