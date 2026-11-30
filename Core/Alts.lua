@@ -195,9 +195,105 @@ local function RowScore(oldKey)
         week = best.wid and { id = best.wid, p = best.wp, k = best.wk, d = best.wd, a = best.wa } or nil }
 end
 
---- This character was oldKey before a rename. A record still empty takes the old score, grudges and Death Note
---- from the account data; the old entry and the old name's rows on the guild boards go either way, so it is no
---- longer listed as somebody else. True, or false and why.
+--- Whether this record is the old name's own saved file, copied over by hand: the way round a rename before #25's
+--- fix. A grudge row with a time the same to the second as the old name's copy says so; with no grudges to go by,
+--- a score at least as big as the old one. A record the new name played itself is neither, and is added to.
+local function CopiedByHand(c, e, s)
+    local copy = type(e.copy) == "table" and e.copy or {}
+    for key, row in pairs(copy) do
+        local have = type(c.foes) == "table" and c.foes[key]
+        if type(have) == "table" and type(row) == "table" then
+            for _, field in ipairs(TIME_FIELDS) do
+                if (tonumber(row[field]) or 0) > 0 and have[field] == row[field] then return true end
+            end
+        end
+    end
+    if next(copy) ~= nil then return false end
+    return s ~= nil and (tonumber(c.points) or 0) >= (tonumber(s.points) or 0)
+        and (tonumber(c.kills) or 0) >= (tonumber(s.kills) or 0)
+end
+
+local ADDED_FIELDS = { "points", "kills", "deaths", "assists", "done", "won" }
+
+--- The renamed character's record and grudges grow by the old name's. An empty record takes the old score whole; a
+--- record the new name has played adds it, since one is from before the rename and the other from after: the
+--- counts add up, the best streak is the better of the two, the streak running is the new name's, and this week's
+--- numbers add up when both are this week's. A grudge met under both names adds its counts and keeps the later
+--- times. The record keeps its own copy of the old file as it is (CopiedByHand). The Death Notes join.
+local function AddRenamed(c, e, s)
+    local brought = false
+    if EmptyRecord(c) then
+        if s then
+            brought = true
+            for _, field in ipairs(SCORE_FIELDS) do c[field] = tonumber(s[field]) or 0 end
+            local w = s.week
+            if type(w) == "table" and w.id then
+                c.week = { id = w.id, p = tonumber(w.p) or 0, k = tonumber(w.k) or 0, d = tonumber(w.d) or 0,
+                    a = tonumber(w.a) or 0 }
+            end
+            c.u = true            -- a score from before this PC's mark, as GK.ClaimPC marks an old record
+        end
+    elseif CopiedByHand(c, e, s) then
+        return true          -- it is here already
+    elseif s then
+        brought = true
+        for _, field in ipairs(ADDED_FIELDS) do c[field] = (tonumber(c[field]) or 0) + (tonumber(s[field]) or 0) end
+        c.bestStreak = math.max(tonumber(c.bestStreak) or 0, tonumber(s.bestStreak) or 0)
+        local w, cw = s.week, c.week
+        if type(w) == "table" and type(cw) == "table" and w.id and w.id == cw.id then
+            for _, field in ipairs({ "p", "k", "d", "a" }) do
+                cw[field] = (tonumber(cw[field]) or 0) + (tonumber(w[field]) or 0)
+            end
+        end
+        c.u = true
+    end
+    c.foes = type(c.foes) == "table" and c.foes or {}
+    for key, row in pairs(type(e.copy) == "table" and e.copy or {}) do
+        if type(row) == "table" then
+            brought = true
+            local have = c.foes[key]
+            if type(have) ~= "table" then
+                c.foes[key] = CopyRow(row)
+            else
+                for _, field in ipairs({ "k", "d", "a" }) do
+                    have[field] = (tonumber(have[field]) or 0) + (tonumber(row[field]) or 0)
+                end
+                for _, field in ipairs(TIME_FIELDS) do
+                    if (tonumber(row[field]) or 0) > (tonumber(have[field]) or 0) then have[field] = row[field] end
+                end
+            end
+        end
+    end
+    if type(e.tracked) == "table" then
+        c.tracked = type(c.tracked) == "table" and c.tracked or {}
+        for key, t in pairs(e.tracked) do
+            if type(t) == "table" and c.tracked[key] == nil then
+                brought = true
+                local copy = {}
+                for f, v in pairs(t) do copy[f] = v end
+                c.tracked[key] = copy
+            end
+        end
+    end
+    return brought
+end
+
+--- A name this account took over (TakeOverRenamed) for as long as a guildie's board may still hold its row: a relay
+--- of it is not taken back (#35). After that the name is free again, and a new player may have it.
+function GK.IsRenamedFrom(key)
+    local list = GK.db and GK.db.renamedFrom
+    local at = type(list) == "table" and tonumber(list[key])
+    if not at then return false end
+    if time() - at > 60 * GK.DAY then
+        list[key] = nil
+        return false
+    end
+    return true
+end
+
+--- This character was oldKey before a rename. Its record and grudges grow by the old name's, and its Death Note by
+--- the old one's (AddRenamed); the old entry and the old name's rows on the guild boards go, so it is no longer
+--- listed as somebody else. True and whether anything came over, or false and why.
 function GK.TakeOverRenamed(oldKey)
     if not (GK.db and GK.char) then return false, "Grudgekeeper hasn't loaded yet." end
     local me = GK.MyAltKey()
@@ -207,46 +303,23 @@ function GK.TakeOverRenamed(oldKey)
     if type(e) ~= "table" then return false, "no character on this account was called that." end
     local guid = MyGuid()
     if e.guid and guid and e.guid ~= guid then return false, "that was another character, not this one." end
-    local c = GK.char
-    if EmptyRecord(c) then
-        local s = (type(e.score) == "table" and e.score) or RowScore(oldKey)
-        if s then
-            for _, field in ipairs(SCORE_FIELDS) do c[field] = tonumber(s[field]) or 0 end
-            local w = s.week
-            if type(w) == "table" and w.id then
-                c.week = { id = w.id, p = tonumber(w.p) or 0, k = tonumber(w.k) or 0, d = tonumber(w.d) or 0,
-                    a = tonumber(w.a) or 0 }
-            end
-            c.u = true            -- a score from before this PC's mark, as GK.ClaimPC marks an old record
-        end
-        c.foes = c.foes or {}
-        for key, row in pairs(type(e.copy) == "table" and e.copy or {}) do
-            if type(row) == "table" then c.foes[key] = CopyRow(row) end
-        end
-        if next(c.tracked or {}) == nil and type(e.tracked) == "table" then
-            c.tracked = {}
-            for key, t in pairs(e.tracked) do
-                if type(t) == "table" then
-                    local copy = {}
-                    for f, v in pairs(t) do copy[f] = v end
-                    c.tracked[key] = copy
-                end
-            end
-        end
-    end
+    local brought = AddRenamed(GK.char, e, (type(e.score) == "table" and e.score) or RowScore(oldKey))
+    GK.db.renamedFrom = type(GK.db.renamedFrom) == "table" and GK.db.renamedFrom or {}
+    GK.db.renamedFrom[oldKey] = time()
     for _, g in pairs(GK.db.guilds or {}) do
         if type(g) == "table" and type(g.board) == "table" then g.board[oldKey] = nil end
     end
     MoveEntryKeys(oldKey, me)
     GK.WriteAltCopy()
     GK.Changed()
-    return true
+    return true, brought
 end
 
---- The entry this character had under another name: one whose GUID is ours, while our name has none yet.
+--- The entry this character had under another name: one whose GUID is ours. Also when our new name has an entry of
+--- its own already, from playing before this version: a GUID is the character's alone, and the rename keeps it (#35).
 local function RenamedFrom()
     local me, guid = GK.MyAltKey(), MyGuid()
-    if not (me and guid) or GK.db.alts[me] then return nil end
+    if not (me and guid) then return nil end
     for key, e in pairs(GK.db.alts) do
         if key ~= me and type(e) == "table" and e.guid == guid then return key end
     end

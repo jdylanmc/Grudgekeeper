@@ -2046,6 +2046,9 @@ local function OnRelayedBoard(sender, f)
         if parts and GK.MergeMine(parts) then GK.SendBoard() end
         return
     end
+    -- the name this character had before a rename: its score is ours now, and a guildie who still keeps its row
+    -- would put it back on our board (#35)
+    if GK.IsRenamedFrom and GK.IsRenamedFrom(who) then return end
     heard["b:" .. who] = GetTime()
     if GK.Store().board[who] then return end
     local r = ApplyBoard(who, f, 1)

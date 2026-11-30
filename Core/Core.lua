@@ -1739,9 +1739,13 @@ SlashCmdList.GRUDGEKEEPER = function(msg)
             print(TAG .. ": write the character's old name after it: /grudge renamed Old Name")
         else
             local ok, why = GK.TakeOverRenamed(key)
-            if ok then
+            if ok and why then
                 if GK.SendBoard then GK.SendBoard() end
                 print(("%s: %s's record and grudges are this character's now."):format(TAG, GK.Show(key)))
+            elseif ok then
+                -- nothing was kept of the old name to bring over: say so rather than claim it came (#35)
+                print(("%s: nothing of %s's was kept to bring over; the old name is gone from your lists."):format(TAG,
+                    GK.Show(key)))
             else
                 print(("%s: couldn't bring %s over - %s"):format(TAG, old, why or ""))
             end
