@@ -434,7 +434,6 @@ local PATCH_NOTES = {
         { "Changed", {
             { "Post a kill order", "Kill orders that are already open are listed first, so you can add gold to one instead of posting it twice. To post a new one, type the full name: first name and surname." },
             { "Death Note targeting warning", "Marked BETA under Settings, Warnings. It relies on enemy nameplates and hasn't been fully tested yet." },
-            { "Pet kills", "Damage done by your pet now counts toward an assist." },
             { "Names", "Cyrillic, Korean and Chinese names now show on splashes and toasts, and Skyborne players show their race portrait on letters and cards." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
