@@ -439,6 +439,11 @@ local PATCH_NOTES = {
             { "Death Note targeting warning", "Marked BETA under Settings, Warnings. It relies on enemy nameplates and hasn't been fully tested yet." },
             { "Names", "Cyrillic, Korean and Chinese names now show on splashes and toasts, and Skyborne players show their race portrait on letters and cards." },
         } },
+        -- the next version's, told here so it is not a surprise: "kanskje en liten note i .15 om at public er på vei?"
+        -- (the owner, 2026-12-01)
+        { "Coming next", {
+            { "The public board", "Kill orders and a weekly leaderboard shared with players on your side, not only your guild. Being tested now, and off until you turn it on." },
+        } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }
 local PATCH_LATEST = "1.15.0"
