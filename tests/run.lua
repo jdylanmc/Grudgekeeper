@@ -5700,6 +5700,7 @@ test("rename by hand: with nothing kept of the old name, it says so rather than 
     sa.db.alts["Kari"].score, sa.db.alts["Kari"].guid, sa.db.alts["Kari"].copy = nil, nil, nil
     local N = altBoot("Edvard", { db = sa.db }, nil, "Player-1-0B0B0B0B")
     SlashCmdList.GRUDGEKEEPER("renamed Kari")
+    SlashCmdList.GRUDGEKEEPER("renamed Kari")                       -- no GUID to go by: asked twice
     assert(W.printed[#W.printed]:find("nothing of Kari's was kept", 1, true), W.printed[#W.printed])
     eq(N.db.alts["Kari"], nil, "the old name still goes")
 end)
@@ -5724,6 +5725,13 @@ test("rename by hand: /grudge renamed brings an old name over from its board row
     local _, sa = beforeRename(false)                                  -- renamed before entries kept a GUID
     local N = altBoot("Edvard", { db = sa.db }, nil, "Player-1-0B0B0B0B")
     eq(N.char.points, 0, "no GUID to go by: nothing at login")
+    -- nor at the first ask: it says what would come over, and the same again within a minute is the yes (2026-12-01)
+    SlashCmdList.GRUDGEKEEPER("renamed Kari")
+    eq(N.char.points, 0, "asked first: nothing moved")
+    assert(W.printed[#W.printed]:find("40 points, 8 kills", 1, true), W.printed[#W.printed])
+    W.advance(61)
+    SlashCmdList.GRUDGEKEEPER("renamed Kari")
+    eq(N.char.points, 0, "a minute on: asked again, not done")
     SlashCmdList.GRUDGEKEEPER("renamed Kari")
     eq(N.char.points .. "/" .. N.char.kills .. "/" .. N.char.deaths, "40/8/2", "the old name's own row on the board")
     eq(N.char.bestStreak, 5)
@@ -5736,6 +5744,18 @@ test("rename by hand: /grudge renamed brings an old name over from its board row
     eq(ok, false)
     eq(why, "that was another character, not this one.")
     eq(O.char.points, 0)
+end)
+
+-- A rename keeps the side: another side's name is another character, asked twice or not (2026-12-01)
+test("rename by hand: never a character of the other side", function()
+    local _, sa = beforeRename(false)
+    sa.db.alts["Kari"].side = "Horde"
+    local N = altBoot("Edvard", { db = sa.db }, nil, "Player-1-0B0B0B0B")
+    local ok, why = N.TakeOverRenamed("Kari", true)
+    eq(ok, false)
+    eq(why, "that was a character of the other side.")
+    eq(N.char.points, 0)
+    eq(N.db.alts["Kari"] ~= nil, true, "left as it was")
 end)
 
 test("alts: the copy has counts and times, and leaves out hits", function()

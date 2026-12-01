@@ -438,7 +438,7 @@ local PATCH_NOTES = {
             { "Pay what you owe", "Owe a bounty for three days after the kill? You can't post new kill orders until it's paid.",
               "Mail the gold or trade it to the hunter, and it's marked paid on its own." },
             { "Renamed characters", "Score, grudges and Death Note now follow a character through a name change.",
-              "Renamed before this update? Type /grudge renamed and the old name." },
+              "Renamed before this update? Type /grudge renamed and the old name, then once more to confirm." },
         } },
         { "Changed", {
             { "Leaderboard", "Leaderboard and News share one tab. Pick This week, All time or News at the top." },

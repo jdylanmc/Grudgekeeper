@@ -294,16 +294,24 @@ end
 --- This character was oldKey before a rename. Its record and grudges grow by the old name's, and its Death Note by
 --- the old one's (AddRenamed); the old entry and the old name's rows on the guild boards go, so it is no longer
 --- listed as somebody else. True and whether anything came over, or false and why.
-function GK.TakeOverRenamed(oldKey)
+--- sure: asked twice (Core.lua's /grudge renamed). With no GUID to go by - an entry from before 1.15.0 kept none - the
+--- old name may be another character of this account that has not logged in since, so the first ask answers "confirm"
+--- and what would come over, and only the second does it: a slip of the keys must not move one character onto another
+--- (the owner's question, 2026-12-01: "kan man ikke skrive hvilken som helst karakter?").
+function GK.TakeOverRenamed(oldKey, sure)
     if not (GK.db and GK.char) then return false, "Grudgekeeper hasn't loaded yet." end
     local me = GK.MyAltKey()
     if not me then return false, "the game hasn't said who you are yet." end
     if oldKey == me then return false, "that is this character's own name." end
     local e = type(oldKey) == "string" and GK.db.alts[oldKey]
     if type(e) ~= "table" then return false, "no character on this account was called that." end
+    local side = MySide()
+    if e.side and side and e.side ~= side then return false, "that was a character of the other side." end
     local guid = MyGuid()
     if e.guid and guid and e.guid ~= guid then return false, "that was another character, not this one." end
-    local brought = AddRenamed(GK.char, e, (type(e.score) == "table" and e.score) or RowScore(oldKey))
+    local s = (type(e.score) == "table" and e.score) or RowScore(oldKey)
+    if not (e.guid and guid) and not sure then return false, "confirm", s end
+    local brought = AddRenamed(GK.char, e, s)
     GK.db.renamedFrom = type(GK.db.renamedFrom) == "table" and GK.db.renamedFrom or {}
     GK.db.renamedFrom[oldKey] = time()
     for _, g in pairs(GK.db.guilds or {}) do
