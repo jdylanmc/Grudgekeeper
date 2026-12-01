@@ -52,6 +52,7 @@ local FACE = 30                                      -- a row's portrait; 26 ble
 -- kept the rank's room until 2026-11-07, which pushed their rows far to the right ("radene er skjøvet
 -- veldig til høyre", the owner); the name's heading, at 48, now stands over the name.
 local NAME_X, NAME_X_RANKED = 44, 74
+local EMPTY_X = NAME_X + 4                           -- an empty list's words, where a row's name would start (EmptyLedger)
 -- How far left of a row its tooltip stands: past the window's own edge, which is the list's 20 (FX) and the
 -- row's 4 in from it, and a little more.
 local TIP_GAP = 28
@@ -420,9 +421,28 @@ local function OrderItems()
         it.rule = i == 1 and #gold > 0 or nil
         items[#items + 1] = it
     end
-    if ordersPage.view == "mine" then return items, "None you posted or put gold on. Guild has the guild's." end
-    return items, "No open kill orders. Post one with Post a kill order, at the top of this page - or right-click "
-        .. "an enemy player and pick it there."
+    if #items > 0 then return items, "" end
+    -- Empty, it says when the last one was: what an empty page is missing is when something last happened on it
+    -- ("noe tekst som sier at det ikke har skjedd noe her siste X timene", the owner, 2026-12-01). A closed order
+    -- is kept two weeks (Guild.lua KEEP_CLOSED), so the last one heard of is in the store.
+    local mine = ordersPage.view == "mine"
+    local last
+    for _, o in pairs(GK.Store().orders) do
+        if (not mine or o.by == me or (o.pot and o.pot[me])) and (not last or (o.t or 0) > (last.t or 0)) then last = o end
+    end
+    local function Said(o)
+        if (o.state == "d" or o.state == "p") and o.doneBy and o.doneAt then
+            local who = LIB.IsMyStoredName(o.doneBy) and "you" or GK.Show(o.doneBy)
+            return ("on %s, was got by %s %s."):format(GK.Show(o.n), who, GK.Ago(o.doneAt))
+        end
+        return ("on %s, was posted %s."):format(GK.Show(o.n), GK.Ago(o.t))
+    end
+    if mine then
+        return items, last and ("None of yours open. Your last, " .. Said(last))
+            or "None of yours open. Post one with the button at the top, or put gold on one under Guild."
+    end
+    return items, last and ("No open kill orders. The last one, " .. Said(last))
+        or "No open kill orders. Post one with the button at the top, or right-click an enemy player."
 end
 
 local function BoardItems()
@@ -512,7 +532,8 @@ local function WantedItems()
             eye = GK.IsTracked and GK.IsTracked(e.key) or nil,       -- on your Death list
             own = me and e.w.victims[me] and true or nil }
     end
-    return items, "Nobody has killed the guild yet - not that the Grudgekeeper heard of."
+    return items, "Nobody has killed the guild yet. Not that the Grudgekeeper has heard of: a guildie's death counts "
+        .. "when they run Grudgekeeper."
 end
 
 --- Grudges' third view: the guild on watch, with the versus page beside it - "vi må ha en VS på guilden i vi
@@ -907,8 +928,19 @@ local function NewsItems(limit)
                 ts = e.t, own = own, ink = accent, rightColour = accent }
         end
     end
-    return items, "Nothing yet. Kills, deaths and kill orders from everyone in your guild who runs Grudgekeeper "
+    return items, "Nothing heard yet. Kills, deaths and kill orders from everyone in your guild who runs Grudgekeeper "
         .. "show up here."
+end
+
+--- How far back a time is, for "in the last ...", rounded down so it never says more than is known: "minute",
+--- "12 minutes", "hour", "5 hours", "3 days".
+local function Span(t)
+    local s = math.max(0, time() - (t or time()))
+    if s < 2 * 60 then return "minute" end
+    if s < 3600 then return ("%d minutes"):format(math.floor(s / 60)) end
+    if s < 2 * 3600 then return "hour" end
+    if s < 2 * GK.DAY then return ("%d hours"):format(math.floor(s / 3600)) end
+    return ("%d days"):format(math.floor(s / GK.DAY))
 end
 
 -- The News's view: "guild", every line, or "mine", the lines you are in. Two links at the top as on Kill orders,
@@ -924,7 +956,13 @@ local function NewsPageItems()
     for _, it in ipairs(items) do
         if it.own then mine[#mine + 1] = it end
     end
-    return mine, "Nothing of yours yet. Your kills, deaths and kill orders show up here."
+    -- none: how far back that is, the oldest line the News keeps (the feed is the latest first)
+    local feed = GK.Store().feed
+    local oldest = #mine == 0 and feed[#feed] and feed[#feed].t
+    if oldest then
+        return mine, ("Nothing of yours in the last %s. That is as far back as the News goes."):format(Span(oldest))
+    end
+    return mine, "Nothing of yours yet. Your kills, deaths and kill orders show up here as they happen."
 end
 
 --- The latest n lines of the guild's news, worded as the News page words them, the newest first.
@@ -2253,12 +2291,24 @@ local function BuildList(page)
     page.underline = underline                         -- a page with no heading row has no line under it
     page.rows = {}
     for i = 1, MAX_ROWS do page.rows[i] = BuildRow(page, i) end        -- as many as any page shows (ListFrame)
+    -- an empty list (EmptyLedger): what is missing in the title's type, a line or two under it, and ruled lines on down
     page.empty = page:CreateFontString(nil, "ARTWORK")
-    Ink(page.empty, FADED, TEXT_FONT, 12)
-    page.empty:SetPoint("TOPLEFT", 12, -(LIST_TOP + 12))
-    page.empty:SetPoint("RIGHT", -24, 0)
+    Ink(page.empty, INK, TITLE_FONT, 16)
     page.empty:SetJustifyH("LEFT")
-    page.empty:SetSpacing(3)
+    page.empty:SetWidth(PAGE_W - EMPTY_X - 20)
+    page.emptyText = page:CreateFontString(nil, "ARTWORK")
+    Ink(page.emptyText, FADED, TEXT_FONT, 11)
+    page.emptyText:SetJustifyH("LEFT")
+    page.emptyText:SetSpacing(2)
+    page.emptyText:SetWidth(PAGE_W - EMPTY_X - 20)
+    page.ruled = {}
+    for i = 1, MAX_ROWS do
+        local t = page:CreateTexture(nil, "BORDER")
+        Paint(t, "rule", 0.3)
+        t:SetHeight(1)
+        t:Hide()
+        page.ruled[i] = t
+    end
     -- turning through a long list: the spellbook's page arrows at the foot, and the mouse wheel
     -- in the gap between the last row (58 up) and the buttons at the foot (32 up), its arrows 36 to 56 up:
     -- on the foot's line, Read all covered "1-9" and left "of 21" (the store pictures, 2026-11-10)
@@ -2716,9 +2766,132 @@ local function BuildDetail(page, L)
     end
 end
 
+-- ---------------------------------------------------------------------------
+-- An empty page, both sides: "høyre og venstre side på egentlig nesten hver eneste tab burde ha bedre empty state,
+-- noe tekst som sier at det ikke har skjedd noe her siste X timene ... noe som kan fylle litt mer av vinduet?"; of
+-- three mockups the owner picked C, the empty ledger (2026-12-01).
+-- ---------------------------------------------------------------------------
+
+--- An empty list's page, as an empty ledger: the empty text's first sentence in the title's type, the rest in small
+--- type under it, both on the first two rows, and a faint ruled line under each row after them down to the foot.
+--- empty nil or "": the list has rows, and all of it goes.
+local function EmptyLedger(list, empty, top, perPage)
+    local on = empty ~= nil and empty ~= ""
+    local head, text = "", ""
+    if on then
+        head, text = empty:match("^(.-[%.!%?])%s+(.+)$")
+        if not head then head, text = "", empty end
+    end
+    list.empty:ClearAllPoints()
+    list.empty:SetPoint("TOPLEFT", list, "TOPLEFT", EMPTY_X, -(top + 12))
+    list.empty:SetText(head)
+    list.emptyText:ClearAllPoints()
+    if head ~= "" then
+        list.emptyText:SetPoint("TOPLEFT", list.empty, "BOTTOMLEFT", 0, -7)
+    else
+        list.emptyText:SetPoint("TOPLEFT", list, "TOPLEFT", EMPTY_X, -(top + 12))
+    end
+    list.emptyText:SetText(text)
+    -- the first rule under the words, however many lines they took: a long guild's name wraps the first sentence
+    local used = 12 + (head ~= "" and (tonumber(list.empty:GetStringHeight()) or 18) + 7 or 0)
+        + (tonumber(list.emptyText:GetStringHeight()) or 26)
+    local first = math.max(2, math.ceil((used + 6) / ROW_H))
+    for i, t in ipairs(list.ruled) do
+        local y = -(top + i * ROW_H)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", list, "TOPLEFT", 8, y)
+        t:SetPoint("TOPRIGHT", list, "TOPRIGHT", -8, y)
+        t:SetShown(on and i >= first and i <= perPage)
+    end
+end
+
+--- The guild's week for an empty page's right side: the kills and deaths every guildie told for this week, yours as
+--- well (GK.Board), and the kill orders the guild got since the reset.
+local function GuildWeek()
+    local k, d = 0, 0
+    for _, r in ipairs(GK.Board(true)) do k, d = k + (r.k or 0), d + (r.d or 0) end
+    local since = math.max(0, time() - GK.WeekStart())
+    return k, d, #GK.FulfilledLately(nil, since)
+end
+
+-- the Grudgekeeper's line over the guild's week, by the page; any other page gets the first
+local QUIET_SAID = "A quiet page is only a grudge still waiting for its name."
+local QUIET_SAYS = { Karma = "Kind words and bad blood alike: the Grudgekeeper writes both down." }
+local QUIET_WORDS = { "Kills", "Deaths", "Orders got" }
+
+--- The right page's words for an empty list on a page with no card of its own (the News, Karma): a line from the
+--- Grudgekeeper under a small ornament, a rule, and the guild's week in three numbers. Built on the ledger's own
+--- right page only (Build); a card page elsewhere has none.
+local function BuildQuiet(page)
+    local q = CreateFrame("Frame", nil, page)
+    q:SetAllPoints()
+    q:Hide()
+    page.quiet = q
+    local W = PAGE_W
+    local diamond = q:CreateTexture(nil, "ARTWORK")
+    Paint(diamond, "blood")
+    diamond:SetSize(7, 7)
+    diamond:SetRotation(math.pi / 4)
+    diamond:SetPoint("TOP", q, "TOP", 0, -64)
+    for _, side in ipairs({ -1, 1 }) do
+        local line = q:CreateTexture(nil, "BORDER")
+        Paint(line, "rule", 0.6)
+        line:SetSize(64, 1)
+        line:SetPoint("CENTER", diamond, "CENTER", side * 44, 0)
+    end
+    q.said = q:CreateFontString(nil, "ARTWORK")
+    Ink(q.said, INK, TITLE_FONT, 17)
+    q.said:SetWidth(W - 90)
+    q.said:SetJustifyH("CENTER")
+    q.said:SetSpacing(4)
+    q.said:SetPoint("TOP", diamond, "BOTTOM", 0, -22)
+    local rule = q:CreateTexture(nil, "BORDER")
+    Paint(rule, "rule", 0.6)
+    rule:SetHeight(1)
+    rule:SetPoint("TOPLEFT", q, "TOPLEFT", 30, -220)
+    rule:SetPoint("TOPRIGHT", q, "TOPRIGHT", -30, -220)
+    q.label = q:CreateFontString(nil, "ARTWORK")
+    Ink(q.label, FADED, TEXT_FONT, 10)
+    q.label:SetPoint("TOP", rule, "BOTTOM", 0, -16)
+    q.nums, q.words = {}, {}
+    for i, word in ipairs(QUIET_WORDS) do
+        local n = q:CreateFontString(nil, "ARTWORK")
+        Ink(n, i == 3 and BLOOD or INK, TITLE_FONT, 28)
+        n:SetPoint("TOP", q, "TOP", (i - 2) * 104, -268)
+        local w = q:CreateFontString(nil, "ARTWORK")
+        Ink(w, FADED, TEXT_FONT, 10)
+        w:SetPoint("TOP", n, "BOTTOM", 0, -4)
+        w:SetText(word:upper())
+        q.nums[i], q.words[i] = n, w
+    end
+    q.foot = q:CreateFontString(nil, "ARTWORK")
+    Ink(q.foot, FADED, TEXT_FONT, 10)
+    q.foot:SetWidth(W - 70)
+    q.foot:SetJustifyH("CENTER")
+    q.foot:SetPoint("TOP", q, "TOP", 0, -330)
+end
+
+--- The quiet words filled for the page they stand on (its name), or put away (nil).
+local function FillQuiet(page, name)
+    local q = page.quiet
+    if not q then return end
+    q:SetShown(name ~= nil)
+    if not name then return end
+    q.said:SetText(QUIET_SAYS[name] or QUIET_SAID)
+    local inGuild = IsInGuild and IsInGuild() or false
+    q.label:SetText(inGuild and "THE GUILD THIS WEEK" or "YOUR WEEK")
+    local k, d, got = GuildWeek()
+    q.nums[1]:SetText(tostring(k))
+    q.nums[2]:SetText(tostring(d))
+    q.nums[3]:SetText(tostring(got))
+    q.foot:SetText(inGuild and "Since the weekly reset, from every guildie who runs Grudgekeeper." or "Since the weekly reset.")
+end
+
 --- With no card, the page is blank but for the signature: no rule under nothing, and "choose a row" only
---- when the list has rows to choose (in the game it sat beside "0 open orders").
-local function FillDetail(page, d, anyRows)
+--- when the list has rows to choose (in the game it sat beside "0 open orders"). quiet: the ledger's page name, when
+--- its list is empty and it has no card of its own - its right page says the quiet words (FillQuiet).
+local function FillDetail(page, d, anyRows, quiet)
+    FillQuiet(page, not d and not anyRows and quiet or nil)
     local L = page.layout
     local rich = L.rich and d and d.rich or nil
     if page.richParts then
@@ -3323,6 +3496,7 @@ local function Build()
     win.detail:SetFrameLevel(level + 3)
     win.detail:SetSize(PAGE_W, PAGE_H)
     BuildDetail(win.detail)
+    BuildQuiet(win.detail)                             -- what it says beside an empty list (FillQuiet)
     -- the settings' page (Options.lua draws on it): the whole frame, as their own window was, so what is
     -- on it sits where it sat there
     win.settingsPage = CreateFrame("Frame", "GrudgekeeperSettings", win)
@@ -3641,7 +3815,7 @@ Refresh = function()
             row:Hide()
         end
     end
-    list.empty:SetText(#items == 0 and empty or "")
+    EmptyLedger(list, #items == 0 and empty or nil, top, perPage)
     local more = #starts > 1
     list.count:SetShown(more)
     list.prev:SetShown(more)
@@ -3669,7 +3843,7 @@ Refresh = function()
     if showDetail and versus then Versus.Fill(win.versus, versus ~= "" and versus or nil, folded) end
     detail.back:SetShown(folded)
     detail.back.text:SetText("\194\171 Back to " .. def.name:lower())
-    if showDetail and not versus then FillDetail(detail, card or DetailCard(chosen and chosen.select), #items > 0) end
+    if showDetail and not versus then FillDetail(detail, card or DetailCard(chosen and chosen.select), #items > 0, def.name) end
 end
 
 function GK.OpenWindow(page)
