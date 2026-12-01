@@ -174,16 +174,22 @@ local function RichOrder(o, mine, d, facts)
     end
     -- the order: the plain card's own facts (GK.PublicCard), without what the tiles and the pot say
     rich.sections[1] = { head = "The order", kind = "facts", rows = facts }
-    -- the pot: the poster's reward, then each pledge, the most first
+    -- the pot: the poster's reward, then each pledge, the most first; who disputed the claim says "refused" (rule 4.6)
     local rows = {}
-    if (o.reward or 0) > 0 then rows[1] = { GK.Coins(o.reward), mine and "You" or GK.Show(o.poster), "posted it" } end
+    local disputes = o.disputes or {}
+    if (o.reward or 0) > 0 then
+        rows[1] = { GK.Coins(o.reward), mine and "You" or GK.Show(o.poster),
+            disputes[o.poster] and "posted it, refused" or "posted it" }
+    end
     local pledges = {}
     for who, p in pairs(o.pot or {}) do pledges[#pledges + 1] = { who = who, c = p.c or 0 } end
     table.sort(pledges, function(a, b)
         if a.c ~= b.c then return a.c > b.c end
         return a.who < b.who
     end)
-    for _, p in ipairs(pledges) do rows[#rows + 1] = { GK.Coins(p.c), p.who == me and "You" or GK.Show(p.who) } end
+    for _, p in ipairs(pledges) do
+        rows[#rows + 1] = { GK.Coins(p.c), p.who == me and "You" or GK.Show(p.who), disputes[p.who] and "refused" or nil }
+    end
     if #rows > 1 then rich.sections[2] = { head = "The pot", kind = "facts", rows = rows } end
     return rich
 end
@@ -215,6 +221,10 @@ function GK.PublicCard(poster, id)
         if GK.PublicPosterRecord then paid, claimed = GK.PublicPosterRecord(o.poster) end
         Say("Paid out", claimed > 0 and ("%d of %d claims this past week"):format(paid, claimed)
             or "no claims this past week", false)
+        -- and how often they refused to pay, as anyone with gold on an order (rule 4.6): a count of all they owed
+        local owed, refused = 0, 0
+        if GK.PublicPayerRecord then owed, refused = GK.PublicPayerRecord(o.poster) end
+        if refused > 0 then Say("Refused", ("to pay %d of %d this past week"):format(refused, owed)) end
     end
     if o.why and WHY[o.why] then Say("Why", WHY[o.why]) end
     local pot, n = GK.PublicPot(o), Backers(o)
@@ -245,6 +255,14 @@ function GK.PublicCard(poster, id)
         end
         if o.claim and o.claim.heard == false then
             Say(nil, "Their claim was not heard here: the poster's order names them.")
+        end
+        -- the claimer's claims this past week, and how many were disputed (rule 4.6): one dispute in twenty is not
+        -- one in two ("Claims: 20, disputed 1", the owner's yes to both sides as counts, 2026-12-01)
+        local claims, disputed = 0, 0
+        if GK.PublicHunterRecord and o.hunter then claims, disputed = GK.PublicHunterRecord(o.hunter) end
+        if claims > 0 and o.hunter ~= me then
+            Say("Claimer", ("%s, %d claim%s this past week, %s"):format(FirstName(o.hunter), claims, claims == 1 and "" or "s",
+                disputed > 0 and (disputed .. " disputed") or "none disputed"))
         end
     end
     -- what we owe on the claim, and our answer to it (rules 4.1-4.5)
@@ -364,6 +382,14 @@ function GK.PublicScoreCard(who)
     end
     local said = { { "Assists", tostring(r.a) } }
     if r.t then said[#said + 1] = { "Said", GK.Ago(r.t) } end
+    -- on the public board this past week, as we heard it (rule 4.6): their claims and how many were disputed, and what
+    -- they owed and how much of it they refused, each only where there is any
+    local claims, disputed = 0, 0
+    if GK.PublicHunterRecord then claims, disputed = GK.PublicHunterRecord(who) end
+    if claims > 0 then said[#said + 1] = { "Claims", ("%d, %d disputed"):format(claims, disputed) } end
+    local owed, refused = 0, 0
+    if GK.PublicPayerRecord then owed, refused = GK.PublicPayerRecord(who) end
+    if owed > 0 then said[#said + 1] = { "Refused to pay", ("%d of %d owed"):format(refused, owed) } end
     said[#said + 1] = { nil, "For fun: every number here is their own word." }
     d.rich = { head = d.name, info = d.info, kicker = rank and ("#%d this week - public"):format(rank) or "Public",
         tiles = { { tostring(r.p), "Points", "this week" }, { tostring(r.k), "Kills", "this week" },

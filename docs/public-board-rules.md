@@ -88,7 +88,11 @@ to this file.
     guild (#18), and applies on public too. (11) **Picked**. Built on public in #47 (2026-12-01): an answer, paid or
     I won't pay, lifts it, and only your own client keeps it.
 4.5 On public, a payer may answer "not convinced". That is kept as a dispute, and never locks anyone. (11) **Picked**
-4.6 Disputes are kept only in your own saved file, about 200 of them for 30 days, and never sent.
+4.6 A dispute is said on the channel (D) and shows on both, as counts of all: the hunter's claims this past week with
+    how many were disputed, and the payer's debts with how many they refused. It is read only from someone who had
+    gold on that order before its claim, and only for its hunter, once per sender and order; paying after takes it
+    back. **Picked** (the owner, 2026-12-01, on Daniel's proposal: "burde både hunter og den som disputer få mark?" -
+    yes, as counts of totals). Until then disputes were kept in your own saved file and never sent.
 4.7 A public order's card says how its poster has paid out this past week, as your own client heard it: of their
     orders claimed more than a day ago or marked paid, how many they marked paid. Never sent. **Picked** (the owner,
     2026-12-01)

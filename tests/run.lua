@@ -6968,6 +6968,58 @@ end, {
       "o.hunter, o.claim = who, { h = who, t = now, heard = true }", PO },
 })
 
+-- A dispute on both sides (rule 4.6, 2026-12-01: Daniel's proposal, and the owner's "burde både hunter og den som
+-- disputer få mark?" - yes, as counts of totals): said on the channel, read only from someone with gold on that order
+-- and only for its hunter, taken back by paying. Fails without it: disputes were never sent, and nothing showed on either.
+controlled("public orders: a dispute shows on both, as counts, only from someone with gold on it, and paying takes it back", function()
+    local GK = boardPages((boardOn()))
+    W.hearBoard(KARI, order(GK, { id = 1, name = GANK }))
+    W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 1, 50000, 40))
+    W.hearBoard("Peer One", signed(GK, "K", 1, KARI, 1, 45))
+    W.hearBoard("Peer Two", signed(GK, "D", 1, KARI, 1, "Peer One", 1, 40))
+    eq(select(2, GK.PublicHunterRecord("Peer One")), 0, "no gold on it: no dispute")
+    W.hearBoard(EDVARD, signed(GK, "D", 1, KARI, 1, "Peer Three", 1, 40))
+    eq(select(2, GK.PublicHunterRecord("Peer One")), 0, "another hunter named: nothing")
+    W.hearBoard(EDVARD, signed(GK, "D", 1, KARI, 1, "Peer One", 1, 40))
+    local claims, disputed = GK.PublicHunterRecord("Peer One")
+    eq(claims, 1)
+    eq(disputed, 1, "Edvard had gold on it: the hunter shows it")
+    local owed, refused = GK.PublicPayerRecord(EDVARD)
+    eq(owed, 1)
+    eq(refused, 1, "...and so does Edvard")
+    eq(select(2, GK.PublicPayerRecord(KARI)), 0, "Kari paid nothing back, but refused nothing either")
+    local claimer
+    for _, l in ipairs(GK.PublicCard(KARI, 1).lines) do if l:find("^Claimer:") then claimer = l end end
+    eq(claimer, "Claimer: Peer, 1 claim this past week, 1 disputed")
+    W.hearBoard(EDVARD, signed(GK, "D", 1, KARI, 1, "Peer One", 0, 40))
+    eq(select(2, GK.PublicHunterRecord("Peer One")), 0, "taken back")
+    -- ours: refusing says it, paying after takes it back
+    W.hearBoard(KARI, order(GK, { id = 2, name = nameOf("Orc", 2) }))
+    assert(GK.PublicPledge(KARI, 2, 50000))
+    W.hearBoard("Peer One", signed(GK, "K", 1, KARI, 2, 45))
+    local o = held(GK, KARI, 2)
+    W.advance(10)
+    W.boardSent = {}
+    assert(GK.PublicRefuse(o))
+    W.advance(5)
+    local function Ds(on)
+        local head, n = "D;1;" .. KARI .. ";2;Peer One;" .. on .. ";", 0
+        for _, m in ipairs(W.boardSent) do if m.text:sub(1, #head) == head then n = n + 1 end end
+        return n
+    end
+    eq(Ds(1), 1, "our dispute said")
+    eq(select(2, GK.PublicPayerRecord(ME)), 1, "and shown on us too")
+    assert(GK.PublicPaid(o))
+    W.advance(5)
+    eq(Ds(0), 1, "paid after all: taken back")
+    eq(select(2, GK.PublicPayerRecord(ME)), 0)
+end, {
+    { "gold on it", "    if not hadGold then return end", "", PO },
+    { "its hunter", "or o.hunter ~= hunter or who == hunter then return end", "or who == hunter then return end", PO },
+    { "taken back", "    o.disputes[who] = on == 1 and time() or nil", "    o.disputes[who] = time()", PO },
+    { "ours said", "    SayDispute(o, true)\n    if GK.Changed then GK.Changed() end", "    if GK.Changed then GK.Changed() end", PO },
+})
+
 -- Hide this target (rule 5.7, 2026-12-01): every order on a player, whoever posted it, off your board and its near
 -- warning, but your own; listed with the hidden players, and Unhide brings it back. Fails without it: no such hide.
 controlled("public orders: hide a target - their orders off the board but yours, listed, and back by Unhide", function()

@@ -6,6 +6,8 @@
 --        why: c camping, g ganking, k killed me; side: A or H; rev: my counter, the higher wins
 --   G;1;poster;id;copper;mylevel   my pledge on that order (0: I take it back)
 --   K;1;poster;id;mylevel          I killed its target, by my own killing blow
+--   D;1;poster;id;hunter;on;mylevel   I won't pay the hunter on that order (on 1), or take it back (on 0): said only by
+--        someone with gold on it, and read only from one, so a dispute shows on both (rule 4.6, since 2026-12-01)
 -- Public.lua puts the sum on the end and checks it, and hands over every field cleaned. New fields go on the end.
 -- Not here yet: the seal, proofs and witnesses (choices 12 and 13, drafts); the level history (rule 5.3, draft); the
 -- honor award beside a claim (rule 3.1, which waits on a game check: no one has seen what Forever's honor events do);
@@ -248,6 +250,11 @@ local function SayPledge(o, copper)
     return GK.PublicSend(Msg("G", PROTO, o.poster, o.id, copper, MyLevel()), "G#" .. Key(o.poster, o.id))
 end
 
+--- Our dispute of the claim on an order we had gold on (rule 4.6), or with on false its taking back.
+local function SayDispute(o, on)
+    return GK.PublicSend(Msg("D", PROTO, o.poster, o.id, o.hunter, on and 1 or 0, MyLevel()), "D#" .. Key(o.poster, o.id))
+end
+
 --- Our open orders, and our pledges on open orders, said again: no one asks (rule 8.5), so a client that joins later
 --- hears them this way. A backer says theirs as the poster says the order, or a late client never sees the pot.
 --- And our claims (rule 3.7): a poster who was away when we got their target never heard our K, kept the order open
@@ -264,6 +271,11 @@ local function SayAll()
             elseif o.pot and o.pot[me] then SayPledge(o, o.pot[me].c) end
         elseif o.state == "c" and o.hunter == me and o.poster ~= me and (o.expires or 0) > now then
             GK.PublicSend(Msg("K", PROTO, o.poster, o.id, o.claim and o.claim.l or MyLevel()), "K#" .. Key(o.poster, o.id))
+        end
+        -- our dispute, said again as the rest, for as long as an order we don't keep is kept (KEEP_CLOSED): a client
+        -- that joins later shows it on both
+        if o.owed and o.owed.refused and not o.owed.paid and now - (o.closedAt or now) < KEEP_CLOSED then
+            SayDispute(o, true)
         end
     end
 end
@@ -504,9 +516,29 @@ local function OnClaim(who, f)
     end
 end
 
+--- D: a dispute of a claim, or its taking back (rule 4.6). Shown on both, the hunter and the one who won't pay
+--- ("burde både hunter og den som disputer få mark?" - yes, as counts of totals; the owner, 2026-12-01, on Daniel's
+--- proposal). Read only from someone who had gold on that order before its claim - a pledge, which is taken only
+--- while an order is open, or the poster's own reward - and only for the hunter we have: nobody can mark a hunter
+--- whose order they put nothing on. Once per sender and order, so it can't be counted up.
+local function OnDispute(who, f)
+    if Int(f[2], PROTO, PROTO) == nil then return end
+    local s = Store()
+    local poster, id, hunter = f[3] and GK.KeyOf(f[3]), Int(f[4], 1, 1e6), f[5] and GK.KeyOf(f[5])
+    local on = Int(f[6], 0, 1)
+    if not (s and poster and id and hunter and on) then return end
+    local o = s.orders[Key(poster, id)]
+    if not o or not (o.state == "c" or o.state == "p") or o.hunter ~= hunter or who == hunter then return end
+    local hadGold = (who == o.poster and (o.reward or 0) > 0) or (o.pot ~= nil and o.pot[who] ~= nil)
+    if not hadGold then return end
+    o.disputes = o.disputes or {}
+    o.disputes[who] = on == 1 and time() or nil
+end
+
 GK.OnPublic("W", OnOrder)
 GK.OnPublic("G", OnPledge)
 GK.OnPublic("K", OnClaim)
+GK.OnPublic("D", OnDispute)
 
 -- ---------------------------------------------------------------------------
 -- Keeping it tidy
@@ -586,6 +618,11 @@ end
 --- says so, paid (state p), for everyone who heard the claim.
 function GK.PublicPaid(o)
     if not (o and o.owed) or o.owed.paid then return false end
+    -- paid after all: the dispute we said is taken back, on both (rule 4.6)
+    if o.owed.refused then
+        if o.disputes then o.disputes[Me()] = nil end
+        SayDispute(o, false)
+    end
     o.owed.paid, o.owed.refused = time(), nil
     if o.poster == Me() and o.state == "c" then
         Close(o, "p", time())
@@ -596,13 +633,47 @@ function GK.PublicPaid(o)
     return true
 end
 
---- We won't pay: not convinced by the claim. Kept here as a dispute, never sent and never a lock on anyone (rules 4.5,
---- 4.6); the debt leaves the mailbox's card.
+--- We won't pay: not convinced by the claim. A dispute, never a lock on anyone (rule 4.5): said on the channel since
+--- 2026-12-01 (rule 4.6), so it shows on the hunter and on us alike; the debt leaves the mailbox's card.
 function GK.PublicRefuse(o)
     if not (o and o.owed) or o.owed.paid then return false end
     o.owed.refused = time()
+    o.disputes = o.disputes or {}
+    o.disputes[Me()] = o.owed.refused
+    SayDispute(o, true)
     if GK.Changed then GK.Changed() end
     return true
+end
+
+--- A hunter's claims this past week as we heard them (what we keep of closed orders, KEEP_CLOSED), and how many of
+--- them someone with gold on it disputed (rule 4.6). Returns claims, disputed.
+function GK.PublicHunterRecord(who)
+    local s = Store()
+    local claims, disputed = 0, 0
+    if not s then return 0, 0 end
+    for _, o in pairs(s.orders) do
+        if o.hunter == who and (o.state == "c" or o.state == "p") then
+            claims = claims + 1
+            if o.disputes and next(o.disputes) then disputed = disputed + 1 end
+        end
+    end
+    return claims, disputed
+end
+
+--- A player's debts this past week as we heard them - claimed orders they had gold on, their own claims left out -
+--- and how many of them they refused (rule 4.6). Returns owed, refused.
+function GK.PublicPayerRecord(who)
+    local s = Store()
+    local owed, refused = 0, 0
+    if not s then return 0, 0 end
+    for _, o in pairs(s.orders) do
+        if (o.state == "c" or o.state == "p") and o.hunter and o.hunter ~= who
+            and ((o.poster == who and (o.reward or 0) > 0) or (o.pot and o.pot[who])) then
+            owed = owed + 1
+            if o.disputes and o.disputes[who] then refused = refused + 1 end
+        end
+    end
+    return owed, refused
 end
 
 --- How a poster has paid out lately, as this client heard it (rule 4.7): of their orders claimed more than a day ago or
