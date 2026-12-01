@@ -6417,6 +6417,26 @@ end, {
     { "newest first", "        if a.t ~= b.t then return a.t > b.t end", "" },
 })
 
+-- "liker ikke at det blir annonsert slik? det burde være 'gjemt'" (the owner, 2026-12-01)
+controlled("public: every line about the board's channel stays out of chat - notices, joins, leaves, what is typed - no other", function()
+    boardOn()
+    local function Hidden(event, base)
+        for _, fn in ipairs(W.chatFilters[event] or {}) do
+            if fn(nil, event, "text", "Someone", "", "5. " .. base, "", "", 0, 5, base) then return true end
+        end
+        return false
+    end
+    for _, event in ipairs({ "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER", "CHAT_MSG_CHANNEL_JOIN",
+            "CHAT_MSG_CHANNEL_LEAVE", "CHAT_MSG_CHANNEL" }) do
+        eq(Hidden(event, "GKBounty"), true, event)
+        eq(Hidden(event, "GKBounty3"), true, event .. ": the last name too")
+        eq(Hidden(event, "GKTest2"), false, event .. ": a channel not ours")
+    end
+end, {
+    { "joins, leaves and what is typed", '"CHAT_MSG_CHANNEL_LEAVE", "CHAT_MSG_CHANNEL" }) do', "}) do" },
+    { "only ours", "    return Ours(base)", "    return true" },
+})
+
 -- The Public page's list of them (rule 5.5): its row, what it lists, Unhide, and a search for it.
 test("settings: the Public page lists the hidden players with Unhide, and a search for hidden finds it", function()
     local GK, chapters = bootSettings()

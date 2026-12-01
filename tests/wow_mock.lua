@@ -181,6 +181,12 @@ function M.boot(opts)
         end })
     end
     env.LeaveChannelByName = function(name) M.channels[name] = nil end
+    -- the chat's filters, by event (Public.lua keeps its channel's lines out of chat)
+    M.chatFilters = {}
+    env.ChatFrame_AddMessageEventFilter = function(event, fn)
+        M.chatFilters[event] = M.chatFilters[event] or {}
+        table.insert(M.chatFilters[event], fn)
+    end
     env.C_ChatInfo = {
         RegisterAddonMessagePrefix = function() return true end,
         SendAddonMessage = function(prefix, text, chatType, target)

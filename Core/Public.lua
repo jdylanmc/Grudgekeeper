@@ -172,15 +172,20 @@ local function Ours(base)
     return false
 end
 
--- Join and leave lines for any of our names: channelBaseName, the 9th value, is never secret (the API docs), so this
--- holds in chat lockdown too.
+-- Every line about our names kept out of chat: our joining and leaving, a player joining or leaving it, and anything
+-- typed on it with /N - "liker ikke at det blir annonsert slik? det burde være 'gjemt'" (the owner, 2026-12-01, of a
+-- test channel joined by hand). channelBaseName, the 9th value, is never secret on a notice (the API docs); on the
+-- others a secret one is let through as it is, for comparing it would raise an error.
 local function NoticeFilter(_, _, _, _, _, _, _, _, _, _, base)
+    if GK.Secret(base) then return false end
     return Ours(base)
 end
 local addFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
 if addFilter then
-    addFilter("CHAT_MSG_CHANNEL_NOTICE", NoticeFilter)
-    addFilter("CHAT_MSG_CHANNEL_NOTICE_USER", NoticeFilter)
+    for _, event in ipairs({ "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER", "CHAT_MSG_CHANNEL_JOIN",
+            "CHAT_MSG_CHANNEL_LEAVE", "CHAT_MSG_CHANNEL" }) do
+        addFilter(event, NoticeFilter)
+    end
 end
 
 local Pump
