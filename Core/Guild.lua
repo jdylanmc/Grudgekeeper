@@ -26,15 +26,17 @@
 --                                                              and sex: the killer's, for their race's face)
 --   H;1;name;class;race;level;zone;points                      I helped a groupmate kill someone
 --                                                              (the news only: the kill is theirs)
---   C;1;id;name;class;race;level;guid;reward;created;expires;state;doneBy;note;auto;raceFile;sex
+--   C;1;id;name;class;race;level;guid;reward;created;expires;state;doneBy;note;auto;raceFile;sex;killedAt
 --                                                              an order of mine, as it stands (auto:
 --                                                              r or c when my death posted it, below;
 --                                                              raceFile and sex: the target's, for their
---                                                              race's face)
+--                                                              race's face; killedAt: when doneBy got
+--                                                              them, if anyone told me, for the Done views)
 --   (A;1;poster;id;on, I took or dropped an order: retired 2026-11-07. Nobody takes an order any more -
 --   "hey, we put out an order, kill this one" is the whole of it, the owner. What older clients send is
 --   ignored.)
---   F;1;poster;id;zone                                         I fulfilled an order
+--   F;1;poster;id;zone;helpers;killedAt                        I fulfilled an order (killedAt: when, so a
+--                                                              guildie who hears it later sees when)
 --   O;1;poster;<C's fields from id on>                         a guildie's order, passed on while
 --                                                              they are away (answering a Q)
 --   P;1;poster;id;backer;copper                                a guildie's share of an open order's
@@ -918,10 +920,23 @@ function GK.Contribute(o, copper)
     GK.Changed()
 end
 
+--- When a fulfilled order's target was got, as F, C or O says it (killedAt): never before the order was posted, nor
+--- after we heard it was got. Only for what the Done views say ("someone logging on should see 'fulfilled 3 days
+--- ago'", Daniel, 2026-11-29): doneAt stays when we heard, since the debt lock counts from it and a guildie's
+--- word on the time must not start a lock early.
+local function ReadKilled(v, o)
+    local t = Int(v, 1, 2 ^ 31)
+    if not t or not (o.state == "d" or o.state == "p") or not o.doneBy then return nil end
+    return math.max(math.min(t, o.doneAt or time()), o.t or 0)
+end
+
+--- When an order's target was got, for the Done views: the kill's own time where anyone told us, else when we heard.
+function GK.KilledAt(o) return o.killedAt or o.doneAt end
+
 local function OrderText(o)
     local rf, sx = LookOf(o.n)
     return Msg("C", PROTO, o.id, o.n, o.c, o.r, o.l, o.guid, o.reward, o.t, o.exp, o.state, o.doneBy, o.note, o.auto,
-        rf, sx)
+        rf, sx, o.killedAt)
 end
 
 local function SendOrder(o) Send(OrderText(o)) end
@@ -1281,6 +1296,7 @@ function GK.Fulfil(o, zone)
     if o.state ~= "o" then return end
     local me = LIB.Me()
     o.state, o.doneBy, o.doneAt, o.doneZone = "d", me, time(), zone
+    o.killedAt = o.doneAt
     o.doneHid = not GK.SharesPlace() or nil
     Touched()
     -- For the profile: orders fulfilled, and the bounties they carried when the kill was made. Not your
@@ -1294,7 +1310,7 @@ function GK.Fulfil(o, zone)
     end
     -- Sent whatever "share" and the mode say: fulfilling an order is the one thing the order exists for. Where, only
     -- in Normal.
-    Send(Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o)))
+    Send(Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o), o.killedAt))
     if own then SendOrder(o) end
     AddFeed({ t = o.doneAt, who = me, kind = "F", n = o.n, c = o.c, l = o.l, p = o.reward, z = zone,
         own = own or nil, h = o.helpers })
@@ -2194,6 +2210,9 @@ local function ApplyOrder(by, f, base, relayed)
     -- closed, and we never heard it close (its F: OnFulfil): when is not ours to say, so the time is when
     -- we came to hear of it - late, which keeps a row from saying "2 min ago" of a kill from yesterday
     if o.state ~= "o" and not o.doneAt then o.doneAt, o.late = now, true end
+    -- when it was got, if the poster heard (the poster's word stands; a relay only where we have none)
+    local killed = ReadKilled(Field(18), o)
+    if killed and (not relayed or not o.killedAt) then o.killedAt = killed end
     Touched()
     Trim(s)
     -- The poster still calls it open, and our kill fulfilled it: they were away when it happened, and
@@ -2203,7 +2222,7 @@ local function ApplyOrder(by, f, base, relayed)
         local last = resaid[o.key]
         if not last or GetTime() - last > RESAY_GAP then
             resaid[o.key] = GetTime()
-            Send(Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o)))
+            Send(Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o), o.killedAt))
         end
     end
     if fresh and o.state == "o" then
@@ -2247,8 +2266,14 @@ end
 
 local function OnFulfil(sender, f)
     local o = OrderNamed(GK.Clean(f[3], 64), Int(f[4], 1, 2 ^ 31))
-    if not o or o.state ~= "o" then return end      -- the first one we hear of wins
+    if not o then return end
+    if o.state ~= "o" then                           -- the first one we hear of wins
+        -- but the hunter's F said again (at our login) tells when, for an order we only heard was closed
+        if o.doneBy == sender and not o.killedAt then o.killedAt = ReadKilled(f[7], o) end
+        return
+    end
     o.state, o.doneBy, o.doneAt, o.doneZone = "d", sender, time(), GK.Clean(f[5], 40)
+    o.killedAt = ReadKilled(f[7], o)
     o.helpers = ReadHelpers(f[6], sender)
     Touched()
     AddFeed({ t = o.doneAt, who = sender, kind = "F", n = o.n, c = o.c, l = o.l, p = o.reward, z = o.doneZone,
@@ -2670,7 +2695,7 @@ local function SayOwn(atLogin)
             -- an order of someone else's that our kill fulfilled, said again while it is unpaid: its poster
             -- or a backer may have been away when it happened, and only we may say it (ApplyOrder)
             if o.doneBy == me and o.by ~= me and o.state == "d" then
-                Paced(function() return o.state == "d" and Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o)) or nil end)
+                Paced(function() return o.state == "d" and Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o), o.killedAt) or nil end)
             end
             local mine = o.pot and o.pot[me]
             if mine or (o.state == "o" and o.tookOut and o.tookOut[me] and OnlyPC()) then
@@ -2743,7 +2768,7 @@ local function Answer(passOnly)
             if (heard[o.key] or 0) >= since or GK.Store().orders[o.key] ~= o then return nil end
             local rf, sx = LookOf(o.n)
             return Msg("O", PROTO, o.by, o.id, o.n, o.c, o.r, o.l, o.guid, o.reward, o.t, o.exp, o.state,
-                o.doneBy, o.note, o.auto, rf, sx)
+                o.doneBy, o.note, o.auto, rf, sx, o.killedAt)
         end)
     end
     -- what others put in the open orders' pots, ours too: after the orders, so whoever asked has the order
