@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Empty pages say something.** An empty list is drawn as an empty ledger: what is missing on its first line, a line or two under it, and ruled lines on down the page. It says how long it has been: the News's Mine says how far back it looked, and Kill orders with none open names the last one and when it was got or posted. Beside an empty News or Karma, the right page has a line from the Grudgekeeper and the guild's week: kills, deaths and kill orders got since the weekly reset.
+
 ## 1.15.0
 
 - **Thank you, Snupy.** Snupy (twitch.tv/snupy) showed Grudgekeeper off on Twitch from early on, got people excited about it and helped it grow, and his feedback has made it better. A grudge kept is a grudge shared, and so is a thank you.

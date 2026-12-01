@@ -483,17 +483,29 @@ function GK.TitleKey(title)
     return (tostring(title or ""):lower():gsub("[^%a]+", "_"))
 end
 
---- The week we're in, named by the time of the next weekly reset to the hour, so every client in
---- the guild names it the same. A client that can't say when the reset is counts weeks from 1970.
-function GK.WeekId()
-    local now = time()
+--- How long until the weekly reset, or nil where the client can't say.
+local function SecondsToReset()
     local get = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset
     local ok, secs = false, nil
     if get then ok, secs = pcall(get) end
-    if ok and type(secs) == "number" and secs > 0 and not Secret(secs) then
-        return math.floor((now + secs) / 3600 + 0.5)
-    end
+    if ok and type(secs) == "number" and secs > 0 and not Secret(secs) then return secs end
+    return nil
+end
+
+--- The week we're in, named by the time of the next weekly reset to the hour, so every client in
+--- the guild names it the same. A client that can't say when the reset is counts weeks from 1970.
+function GK.WeekId()
+    local now, secs = time(), SecondsToReset()
+    if secs then return math.floor((now + secs) / 3600 + 0.5) end
     return math.floor(now / (7 * GK.DAY))
+end
+
+--- When this week began: a week before the next reset, or where the count of weeks from 1970 starts it. What the
+--- ledger's quiet page counts the guild's week from (Window.lua, GuildWeek).
+function GK.WeekStart()
+    local now, secs = time(), SecondsToReset()
+    if secs then return now + secs - 7 * GK.DAY end
+    return math.floor(now / (7 * GK.DAY)) * 7 * GK.DAY
 end
 
 --- This character's score this week, started over when the reset has passed.
