@@ -31,6 +31,13 @@ local function FirstName(key)
     return s:match("^[^ ]+") or s                   -- not %S: see GK.SameName
 end
 
+--- Words in the page's red (GK.BLOOD), for a claimer far under the target (rule 3.6).
+local function Red(s)
+    local c = GK.BLOOD or { 0.47, 0.06, 0.04 }
+    local function B(v) return math.floor(v * 255 + 0.5) end
+    return ("|cff%02x%02x%02x%s|r"):format(B(c[1]), B(c[2]), B(c[3]), s)
+end
+
 --- Shown on the board: not hidden (rule 5.5) nor on a player whose orders you hid (rule 5.7, but your own), open, or
 --- claimed within the day.
 local function Listed(o, now)
@@ -81,7 +88,10 @@ function GK.PublicItems()
         local by = o.poster == me and "yours" or ("by " .. GK.Show(o.poster))
         local sub
         if o.state ~= "o" then
-            sub = ("%s - claimed by %s"):format(by, o.hunter == me and "you" or GK.Show(o.hunter or "?"))
+            -- a claimer far under the target in red (rule 3.6); why, on the card
+            local hunter = o.hunter == me and "you" or GK.Show(o.hunter or "?")
+            if GK.PublicClaimGap and GK.PublicClaimGap(o) then hunter = Red(hunter) end
+            sub = ("%s - claimed by %s"):format(by, hunter)
         else
             sub = ("%s - %s - %s"):format(by, n == 1 and "1 backer" or (n .. " backers"), Left(o))
         end
@@ -223,6 +233,14 @@ function GK.PublicCard(poster, id)
         local who = o.hunter == me and "You" or GK.Show(o.hunter or "?")
         Say("Claim", ("%s %s, %s"):format(who, o.hunter == me and "got them" or "says they got them",
             GK.Ago(o.claim and o.claim.t or o.closedAt)))
+        -- far under the target (rule 3.6, choice 14): in red, with the reason right there, and never taken as proof
+        -- ("the claimer's level, the target's level, the gap, and where each level came from", Daniel, 2026-12-01)
+        local gap, hl, tl
+        if GK.PublicClaimGap then gap, hl, tl = GK.PublicClaimGap(o) end
+        if gap then
+            Say("Level", Red(("%s level %d, %d under the target (%d). As the claim and the order say: not proof.")
+                :format(o.hunter == me and "You were" or (GK.Show(o.hunter) .. " was"), hl, gap, tl)))
+        end
         if o.claim and o.claim.heard == false then
             Say(nil, "Their claim was not heard here: the poster's order names them.")
         end

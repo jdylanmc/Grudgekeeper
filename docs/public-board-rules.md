@@ -59,23 +59,29 @@ to this file.
 3.1 A client claims only from its own killing blow (PARTY_KILL naming it or its pet) with an honour award beside it.
     There is no button to claim by hand.
 3.2 There is no Confirm button. The poster's client checks a claim's proof against the target's GUID, and the order
-    closes on the earliest right claim. Until then, claims keep coming. (13) **Draft**
+    closes on the earliest right claim. Until then, claims keep coming. (13) **Agreed** (the owner's draft, Daniel
+    agrees, 2026-12-01). Open, Daniel's question: what happens while the poster is offline.
 3.3 Witnesses are other Grudgekeepers near the death, outside the claimer's group and guild, who say they saw it.
     They count only when heard within 15 s of the claim, and at most 3 per order.
     Every order carries a seal, and every claim and witness carries a proof. Both are hashes that only someone who has
-    had the target on screen can make. (12) **Draft**
+    had the target on screen can make. (12) **Agreed** (the owner's draft, Daniel agrees, 2026-12-01): a matching
+    proof shows only that the claimer had the target on screen, so no text calls it confirmed. Waits on check (h).
 3.4 One hunter makes at most 3 claims an hour and 10 a day.
 3.5 One kill takes an order off the board. The board never pays twice for killing the same player at their corpse.
 3.6 A claimer more than 10 levels under the target is shown in red. Witnesses that far under don't count. The level
-    counts as your own client sees it, and against the level history (5.3). (14) **Draft**; open: the 10.
+    counts as your own client sees it, and against the level history (5.3). (14) **Agreed** (the owner's draft, Daniel
+    agrees, 2026-12-01). Built in #47: the claim's row and card in red, the card saying both levels and the gap, as
+    the claim and the order say them, and never as proof. Not built: witnesses, the level history. Open: the rate.
 
 ## 4. Paying
 
-4.1 Each payer decides alone, on the evidence their own client has. (8) **Draft**
+4.1 Each payer decides alone, on the evidence their own client has. (8) **Agreed** (the owner's draft, Daniel agrees,
+    2026-12-01)
 4.2 After a claim, the mailbox card fills in the letter, and you press Send. (5) **Picked**
 4.3 Money that reaches the hunter by mail or in a trade marks the share as paid by itself.
 4.4 A bounty owed for 3 days with no word of paying stops your new orders until it is paid. This is built for the
-    guild (#18), and applies on public too. (11) **Picked**
+    guild (#18), and applies on public too. (11) **Picked**. Built on public in #47 (2026-12-01): an answer, paid or
+    I won't pay, lifts it, and only your own client keeps it.
 4.5 On public, a payer may answer "not convinced". That is kept as a dispute, and never locks anyone. (11) **Picked**
 4.6 Disputes are kept only in your own saved file, about 200 of them for 30 days, and never sent.
 4.7 A public order's card says how its poster has paid out this past week, as your own client heard it: of their

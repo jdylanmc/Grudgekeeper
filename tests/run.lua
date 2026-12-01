@@ -6918,6 +6918,56 @@ end, {
       "            elseif o.state == \"c\" then", PO },
 })
 
+-- Rule 4.4 on the public board (picked 2026-11-30, built 2026-12-01): a share owed 3 days with no answer stops our own
+-- new public orders; paid, or "I won't pay", lifts it. Fails without it: posting went on with the debt unanswered.
+controlled("public orders: a share owed 3 days with no answer stops new orders; paying or refusing lifts it", function()
+    local GK = boardOn()
+    W.hearBoard(KARI, order(GK, { id = 1, name = nameOf("Orc", 1) }))
+    assert(GK.PublicPledge(KARI, 1, 50000))
+    W.hearBoard(EDVARD, signed(GK, "K", 1, KARI, 1, 45))
+    local o = held(GK, KARI, 1)
+    assert(o.owed, "we owe Edvard our pledge")
+    local t = { key = GANK, rf = "Orc", l = 52 }
+    GK.char.foes[GANK] = { k = 0, d = 1, hits = {}, last = time(), lastDeath = time() - 60 }
+    assert(GK.PublicCanPost(t), "a fresh debt stops nothing")
+    W.advance(3 * GK.DAY + 60)
+    GK.char.foes[GANK].lastDeath = time() - 60
+    eq(select(2, GK.PublicCanPost(t)), "You owe Edvard a public bounty from 3 days ago: pay it, or answer it on its card.")
+    GK.PublicRefuse(o)
+    assert(GK.PublicCanPost(t), "I won't pay: a dispute, never a lock (rule 4.5)")
+    o.owed.refused = nil
+    GK.PublicPaid(o)
+    assert(GK.PublicCanPost(t), "paid")
+end, {
+    { "the lock", "        if d and not d.paid and not d.refused and now - (d.t or now) >= OWED_LOCK then",
+      "        if false then", PO },
+    { "three days", "local OWED_LOCK = 3 * GK.DAY", "local OWED_LOCK = 30 * GK.DAY", PO },
+})
+
+-- Rule 3.6, choice 14 (the owner's draft A, Daniel agrees, 2026-12-01): a claimer more than 10 levels under the target
+-- in red, with both levels and the gap, as the claim and the order say them. Fails without it: no level was kept.
+controlled("public orders: a claimer more than 10 levels under the target shows in red, with the levels, never as proof", function()
+    local GK = boardPages((boardOn()))
+    W.hearBoard(KARI, order(GK, { id = 1, name = nameOf("Orc", 1), l = 55, ml = 55 }))
+    W.hearBoard(KARI, order(GK, { id = 2, name = nameOf("Orc", 2), l = 55, ml = 55 }))
+    W.hearBoard(EDVARD, signed(GK, "K", 1, KARI, 1, 40))
+    W.hearBoard("Peer One", signed(GK, "K", 1, KARI, 2, 50))
+    local gap, h, lvl = GK.PublicClaimGap(held(GK, KARI, 1))
+    eq(gap, 15, "40 claiming a 55")
+    eq(h, 40)
+    eq(lvl, 55)
+    eq(GK.PublicClaimGap(held(GK, KARI, 2)), nil, "5 under is nothing to show")
+    local said
+    for _, l in ipairs(GK.PublicCard(KARI, 1).lines) do if l:find("^Level:") then said = l end end
+    assert(said and said:find("Edvard was level 40, 15 under the target %(55%)"), tostring(said))
+    assert(said:find("|cff", 1, true), "in red")
+    for _, l in ipairs(GK.PublicCard(KARI, 2).lines) do assert(not l:find("^Level:"), "no level line at 5 under") end
+end, {
+    { "the gap", "or t - h <= CLAIM_GAP then return nil end", "then return nil end", PO },
+    { "the level kept", "o.hunter, o.claim = who, { h = who, t = now, heard = true, l = GK.ValidLevel(f[5]) }",
+      "o.hunter, o.claim = who, { h = who, t = now, heard = true }", PO },
+})
+
 -- Hide this target (rule 5.7, 2026-12-01): every order on a player, whoever posted it, off your board and its near
 -- warning, but your own; listed with the hidden players, and Unhide brings it back. Fails without it: no such hide.
 controlled("public orders: hide a target - their orders off the board but yours, listed, and back by Unhide", function()

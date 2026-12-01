@@ -27,6 +27,12 @@ local MAX_NEW_PER_DAY = 5
 -- client keeps the one posted first (Earlier), so all boards end with the same one. Three posters each with an order of
 -- their own were allowed until the owner picked the four guards of 2026-12-01 ("Alle fire").
 local LEVEL_GAP = 10                    -- rule 2.9: never on someone more than this many levels below the poster
+-- rule 4.4 on the public board as on the guild's (Guild.lua OWED_LOCK): a share owed this long with no answer - paid,
+-- or I won't pay - stops our own new public orders. Only our own client can know it, so only ours keeps it.
+local OWED_LOCK = 3 * GK.DAY
+-- rule 3.6, choice 14 (the owner's draft A, Daniel agrees, 2026-12-01): a claimer more than this many levels under the
+-- target is shown in red, with why, and never proven either way
+local CLAIM_GAP = 10
 local PAID_AFTER = GK.DAY               -- rule 4.7: a claim this old and still not paid counts as unpaid
 local LASTS = 48 * 3600                 -- rule 2.5
 local PAUSE = 24 * 3600                 -- rule 2.7: after a claimed kill, nobody posts the target
@@ -263,6 +269,13 @@ function GK.PublicCanPost(t)
     local key = type(t) == "table" and t.key
     if not LooksLikeName(key) then return false, "Not a player's name." end
     local now, me = time(), Me()
+    -- a public share owed 3 days with no answer (rule 4.4): pay it, or say on its card that you won't
+    for _, o in pairs(s.orders) do
+        local d = o.owed
+        if d and not d.paid and not d.refused and now - (d.t or now) >= OWED_LOCK then
+            return false, ("You owe %s a public bounty from 3 days ago: pay it, or answer it on its card."):format(GK.Show(d.to))
+        end
+    end
     local no = NotForTheBoard(key, me, t.rf)
     if no then return false, "Not on the public board: " .. no .. "." end
     if not KilledUsLately(key, now) then return false, "Only someone who killed you or your guild in the last 7 days." end
@@ -341,7 +354,8 @@ function GK.PublicKilled(v)
             if c.hn >= CLAIMS_PER_HOUR or c.dn >= CLAIMS_PER_DAY then return end   -- our own
             c.hn, c.dn = c.hn + 1, c.dn + 1
             Close(o, "c", now)
-            o.hunter, o.claim = me, { h = me, t = now, heard = true }
+            -- l: our level as the claim says it (rule 3.6), as every K carries the hunter's
+            o.hunter, o.claim = me, { h = me, t = now, heard = true, l = GK.ValidLevel(MyLevel()) }
             Pause(s, o.n, now)
             GK.PublicSend(Msg("K", PROTO, o.poster, o.id, MyLevel()), "K#" .. Key(o.poster, o.id))
         end
@@ -473,7 +487,8 @@ local function OnClaim(who, f)
     if c.hn >= CLAIMS_PER_HOUR or c.dn >= CLAIMS_PER_DAY then return end   -- a hunter's, as heard
     c.hn, c.dn = c.hn + 1, c.dn + 1
     Close(o, "c", now)
-    o.hunter, o.claim = who, { h = who, t = now, heard = true }
+    -- l: the hunter's level as their K says it, their own word (rule 3.6, GK.PublicClaimGap)
+    o.hunter, o.claim = who, { h = who, t = now, heard = true, l = GK.ValidLevel(f[5]) }
     Pause(s, o.n, now)                           -- nobody posts them for a day (rule 2.7)
     Owe(o, now)
     -- ours: the order says so, for everyone who missed the K
@@ -601,6 +616,16 @@ function GK.PublicPosterRecord(poster)
         end
     end
     return paid, claimed
+end
+
+--- A claimer more than CLAIM_GAP levels under the target (rule 3.6, choice 14): the gap, the claimer's level as their
+--- claim said it and the target's as the order has it. nil when the gap is no more than that, or a level is unknown or
+--- "??". Shown in red with this reason beside it, and never taken as proof either way (Daniel, 2026-12-01).
+function GK.PublicClaimGap(o)
+    local h = o and o.claim and GK.ValidLevel(o.claim.l)
+    local t = o and GK.ValidLevel(o.l)
+    if not (h and t and h > 0 and t > 0) or t - h <= CLAIM_GAP then return nil end
+    return t - h, h, t
 end
 
 --- What a pot holds: the poster's reward and every pledge, in copper.
