@@ -422,6 +422,10 @@ local function OrderItems()
         it.rule = i == 1 and #gold > 0 or nil
         items[#items + 1] = it
     end
+    -- yours on the public board too, under the guild's, each saying PUBLIC (PublicBoard.lua, rule 7.4)
+    if ordersPage.view == "mine" and GK.PublicMineItems then
+        for _, it in ipairs(GK.PublicMineItems()) do items[#items + 1] = it end
+    end
     if ordersPage.view == "mine" then return items, "None you posted or put gold on. Guild has the guild's." end
     return items, "No open kill orders. Post one with Post a kill order, at the top of this page - or right-click "
         .. "an enemy player and pick it there."
@@ -990,6 +994,12 @@ GK.LedgerPages = {
     { name = "Kill orders", items = OrderItems, icon = MEDIA .. "mark", headings = {},
       add = { text = "Post a kill order", kind = "order" },
       setView = function(view) ordersPage.view = view end,
+      -- who sees it (PageTag): Mine mixes the guild's and the public board's, so it has none
+      tag = function()
+          if ordersPage.view == "public" then return "PUBLIC" end
+          if ordersPage.view == "mine" then return nil end
+          return "GUILD ONLY"
+      end,
       links = function()
           -- Public only while the public board is on (rule 7.3); turned off on it, the page goes back to Guild
           local public = GK.PublicActive ~= nil and GK.PublicActive()
@@ -1025,6 +1035,7 @@ GK.LedgerPages = {
       keepView = true,                                      -- ...the one that is up first (RowAtHome)
       setView = function(view) guildView = view end,
       getView = function() return LeaderView() end,
+      tag = function() return LeaderView() == "public" and "PUBLIC" or "GUILD ONLY" end,       -- PageTag
       onlyMine = function() return guildView == "news" end,
       -- the items come first in a refresh (Refresh), so their LeaderView puts Public back to This week for the rest
       items = function()
@@ -1066,6 +1077,7 @@ GK.LedgerPages = {
       items = DeathListItems,
       icon = ICONS .. "Ability_Hunter_SniperShot",          -- the hunter's mark: marked to be hunted
       add = { text = "Add someone", kind = "track" },
+      tag = function() return "ONLY YOU" end,        -- PageTag: never sent, kept for this account's characters alone
       sub = function() return "The one whose name is written here shall die." end,
       default = function(items)
           if #items > 0 then return nil end
@@ -1077,6 +1089,7 @@ GK.LedgerPages = {
       views = { "me", "killed" },                           -- where a card opened from outside looks (GK.ShowInLedger)
       setView = function(view) grudgesView = view end,
       getView = function() return grudgesView end,
+      tag = function() return "GUILD ONLY" end,      -- PageTag: every view of it
       items = function()
           local view, guild = GrudgesView()
           if view == "guild" then
@@ -1156,8 +1169,13 @@ GK.LedgerPages = {
       end },
     -- your own page, the last of the enemy's side: your card on the right, opened by itself (your row is
     -- the first). Past the first two, so nothing opened by number moves (GK.AddLedgerPage).
+    -- No tag: your record goes to the guild, and with the public board on your week goes to it too, which its line says
+    -- (the design's "You's sub line adds 'your week is on the public board too'").
     { name = "You", items = YouItems, headings = {}, icon = ICONS .. "Ability_Warrior_BattleShout",
-      sub = function() return "Your record, and what you did lately" end },
+      sub = function()
+          if GK.PublicActive and GK.PublicActive() then return "Your record; your week is on the public board too" end
+          return "Your record, and what you did lately"
+      end },
 }
 
 --- Adds a page, after the ledger's own unless def.before names the page (by its name) to sit in front of;
@@ -2034,6 +2052,22 @@ local function BuildList(page)
     page.title = page:CreateFontString(nil, "ARTWORK")
     Ink(page.title, BLOOD, TITLE_FONT, 22)
     page.title:SetPoint("TOPLEFT", 10, -10)
+    -- Who sees the page (PageTag): a word in a thin ruled box after the title, as Settings' BETA, its meaning
+    -- under the mouse.
+    page.tag = CreateFrame("Frame", nil, page, "BackdropTemplate")
+    page.tag:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    page.tag.text = page.tag:CreateFontString(nil, "ARTWORK")
+    Ink(page.tag.text, FADED, TEXT_FONT, 10)
+    page.tag.text:SetPoint("CENTER", 0, 0)
+    page.tag:EnableMouse(true)
+    page.tag:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(self.word or "", 1, 1, 1)
+        GameTooltip:AddLine(self.says or "", nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    page.tag:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    page.tag:Hide()
     page.sub = page:CreateFontString(nil, "ARTWORK")
     Ink(page.sub, FADED, TEXT_FONT, 11)
     page.sub:SetPoint("TOPLEFT", 12, -44)
@@ -3543,6 +3577,40 @@ local function Chosen(items)
     return nil
 end
 
+-- Who sees each page (the design's "Who sees each page"): "vi må tydeliggjøre ting som hører kun til guild osv i
+-- header/subheader" (the owner, 2026-11-30). A page's def.tag() names its view's: GUILD ONLY, PUBLIC or ONLY YOU, nil
+-- where a page mixes them (Kill orders' Mine, You). Only while the public board is on (picked the same day): without
+-- it nothing is public, and a player who never turns it on sees no new mark.
+local TAG_SAYS = {
+    ["GUILD ONLY"] = "Only your guild sees what is on this page.",
+    PUBLIC = "Players on your side outside the guild see this, not only your guild.",
+    ["ONLY YOU"] = "Nothing on this page is ever sent. Only you see it.",
+}
+
+--- The page's tag: after the title, short of the page's button; where a long button leaves no room there, at the right
+--- end of the views' row when nothing stands there (rowFree); else none, rather than one over something else.
+local function PageTag(list, tag, action, linksEnd, rowFree)
+    local t = list.tag
+    t:Hide()
+    if not tag then return end
+    t.word, t.says = tag, TAG_SAYS[tag]
+    t.text:SetText(tag)
+    local c = tag == "PUBLIC" and BLOOD or FADED
+    t.text:SetTextColor(c[1], c[2], c[3])
+    t:SetBackdropBorderColor(c[1], c[2], c[3], 0.8)
+    local w = math.ceil(TextWidth(t.text)) + 8
+    t:SetSize(w, 16)
+    t:ClearAllPoints()
+    local x = 10 + TextWidth(list.title) + 8
+    if x + w <= PAGE_W - 12 - (action and list.add:GetWidth() or 0) then
+        t:SetPoint("LEFT", list.title, "LEFT", x - 10, 0)
+        t:Show()
+    elseif rowFree and linksEnd + 12 + w <= PAGE_W - 12 then
+        t:SetPoint("RIGHT", list, "TOPRIGHT", -12, -(TAB_INK_Y + 9))
+        t:Show()
+    end
+end
+
 Refresh = function()
     if not (win and win:IsShown()) then return end
     win.letters:Update()                               -- the title bar's letters button and its count
@@ -3595,6 +3663,7 @@ Refresh = function()
     local pick = last and def.picker and def.picker() or nil
     local tailRight = mineShown and list.mine.width + 14 or 12
     local tail = last and def.linksTail and def.linksTail() or ""
+    local tailAtTop = false                            -- the tail stands at the tabs' right end (PageTag)
     list.reset:ClearAllPoints()
     list.reset:SetText(tail)
     if tail ~= "" and TextWidth(list.reset) > PAGE_W - tailRight - linksEnd - 8 then
@@ -3603,6 +3672,7 @@ Refresh = function()
         list.reset:SetPoint("LEFT", list, "BOTTOMLEFT", 12, 22)
     else
         list.reset:SetPoint("TOPRIGHT", list, "TOPRIGHT", -tailRight, -(TAB_INK_Y + 3))
+        tailAtTop = tail ~= ""
     end
     list.picker:SetShown(pick ~= nil)
     if pick then
@@ -3630,6 +3700,8 @@ Refresh = function()
         for i, row in ipairs(list.rows) do row:SetPoint("TOPLEFT", 4, -(top + (i - 1) * ROW_H)) end
     end
     if action then list.add:Set(action) end
+    PageTag(list, def.tag and GK.PublicActive and GK.PublicActive() and def.tag() or nil, action, linksEnd,
+        last ~= nil and not tailAtTop and not mineShown)
     list.nudge:SetShown(def.nudge ~= nil and def.nudge() and true or false)
     local sortKey = GK.SortKey(def)
     for i, b in ipairs(list.heads) do

@@ -2811,6 +2811,32 @@ local function linkTexts(def)
     return table.concat(out, "|")
 end
 
+-- Who sees each page (the design's "Who sees each page"; the owner, 2026-11-30): a tag for each view, none where a
+-- view mixes the guild's and the public board's, and You's line says it instead.
+test("ledger: each page says who sees it - GUILD ONLY, PUBLIC, ONLY YOU - and Mine and You none", function()
+    local GK = bootLedger()
+    GK.SetPublicBoard(true)
+    W.advance(1)
+    local function tagOf(name, view)
+        local def = page(GK, name)
+        if view then def.setView(view) end
+        return def.tag and def.tag() or "none"
+    end
+    eq(tagOf("Kill orders", "guild"), "GUILD ONLY")
+    eq(tagOf("Kill orders", "done"), "GUILD ONLY")
+    eq(tagOf("Kill orders", "public"), "PUBLIC")
+    eq(tagOf("Kill orders", "mine"), "none", "Mine mixes the two")
+    eq(tagOf("Leaderboard", "week"), "GUILD ONLY")
+    eq(tagOf("Leaderboard", "news"), "GUILD ONLY")
+    eq(tagOf("Leaderboard", "public"), "PUBLIC")
+    eq(tagOf("Death Note"), "ONLY YOU")
+    eq(tagOf("Grudges", "guild"), "GUILD ONLY")
+    eq(tagOf("You"), "none")
+    eq(page(GK, "You").sub(), "Your record; your week is on the public board too", "...its line says it instead")
+    GK.SetPublicBoard(false)
+    eq(page(GK, "You").sub(), "Your record, and what you did lately")
+end)
+
 -- fails without #16: the tabs were Kill orders|Leaderboard|Death Note|Grudges|News|You
 test("ledger: Leaderboard is the second tab, with This week, All time and News; no News tab", function()
     local GK = bootLedger()

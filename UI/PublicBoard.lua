@@ -98,6 +98,20 @@ function GK.PublicItems()
     return items, "No public kill orders yet. Post one with Post a kill order, and pick Public."
 end
 
+--- Yours on the public board, for Kill orders' Mine (rule 7.4: "Mine tags its public rows"): the Public view's rows you
+--- posted, put gold on or claimed, each line led by PUBLIC. Mine is the one view with the guild's and the public
+--- board's together, so it has no tag of its own (Window.lua, PageTag). Nothing while the board is off.
+function GK.PublicMineItems()
+    local out = {}
+    for _, it in ipairs((GK.PublicItems())) do
+        if it.own then
+            it.sub, it.rule = "PUBLIC - " .. it.sub, nil
+            out[#out + 1] = it
+        end
+    end
+    return out
+end
+
 -- ---------------------------------------------------------------------------
 -- The card
 -- ---------------------------------------------------------------------------
