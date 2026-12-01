@@ -2827,8 +2827,8 @@ test("ledger: each page says who sees it - GUILD ONLY, PUBLIC, ONLY YOU - and Mi
     eq(tagOf("Kill orders", "public"), "PUBLIC")
     eq(tagOf("Kill orders", "mine"), "none", "Mine mixes the two")
     eq(tagOf("Leaderboard", "week"), "GUILD ONLY")
-    eq(tagOf("Leaderboard", "news"), "GUILD ONLY")
     eq(tagOf("Leaderboard", "public"), "PUBLIC")
+    eq(tagOf("News"), "GUILD ONLY", "the News, a tab of its own again")
     eq(tagOf("Death Note"), "ONLY YOU")
     eq(tagOf("Grudges", "guild"), "GUILD ONLY")
     eq(tagOf("You"), "none")
@@ -2837,26 +2837,27 @@ test("ledger: each page says who sees it - GUILD ONLY, PUBLIC, ONLY YOU - and Mi
     eq(page(GK, "You").sub(), "Your record, and what you did lately")
 end)
 
--- fails without #16: the tabs were Kill orders|Leaderboard|Death Note|Grudges|News|You
-test("ledger: Leaderboard is the second tab, with This week, All time and News; no News tab", function()
+-- The News a tab of its own again, and You a step apart with Karma (the owner, 2026-12-01: "flytt tab You bort ved
+-- Karma. og jeg tror jeg vil ha News tab tilbake"). From #16 to then the News was a view of Leaderboard.
+test("ledger: Leaderboard is the second tab with This week and All time; the News a tab again; You with Karma", function()
     local GK = bootLedger()
     local names = {}
     for i, def in ipairs(GK.LedgerPages) do names[i] = def.name end
-    eq(table.concat(names, "|"), "Kill orders|Leaderboard|Death Note|Grudges|You")
+    eq(table.concat(names, "|"), "Kill orders|Leaderboard|Death Note|Grudges|News|You")
+    eq(page(GK, "You").side, "right", "You a step apart, on Karma's side")
+    eq(page(GK, "News").side, nil, "the News with the rest")
     local guild = GK.LedgerPages[2]
-    eq(linkTexts(guild), "This week*|All time|News", "the week first")
-    eq(guild.headings()[6][1], "Points", "the board's headings on the week")
-    guild.links()[3].click()
-    eq(linkTexts(guild), "This week|All time|News*")
-    eq(guild.headings()[1][1], "What happened")
-    eq(guild.onlyMine(), true, "News keeps its Only mine")
-    eq(guild.linksTail(), "", "resets in: the week's alone")
+    eq(linkTexts(guild), "This week*|All time", "the week first, and no News view")
+    eq(guild.headings()[6][1], "Points", "the board's headings")
+    eq(guild.onlyMine(), false, "the board has no Only mine")
     guild.links()[2].click()
-    eq(guild.onlyMine(), false, "the board has none")
-    eq(guild.linksTail(), "")
+    eq(guild.linksTail(), "", "resets in: the week's alone")
+    local news = page(GK, "News")
+    eq(news.headings[1][1], "What happened")
+    eq(news.links, nil, "one list: the kill orders got are Kill orders' Done")
 end)
 
-test("ledger: the Guild tab's board keeps you past the top 25, and its News stops at 25", function()
+test("ledger: the Leaderboard keeps you past the top 25, and the News stops at 25", function()
     local GK = bootLedger()
     local guild = GK.LedgerPages[2]
     local board = GK.Store().board
@@ -2868,8 +2869,8 @@ test("ledger: the Guild tab's board keeps you past the top 25, and its News stop
     eq(#items, 26, "the top 25 and you")
     eq(sorted[26].mine, true, "you, last, at your own place")
     eq(#sorted, #items, "the board is not cut by the News's max")
-    guild.setView("news")
-    local news, all = GK.SortItems((guild.items()), guild)
+    local newsPage = page(GK, "News")
+    local news, all = GK.SortItems((newsPage.items()), newsPage)
     eq(#news, 25)
     eq(all, 30)
 end)
@@ -2960,16 +2961,20 @@ test("ledger: a guildie's card keeps All time, Done's footnote has room, the gui
     assert(not tab:find("OpenWindow(2)", 1, true), "nothing opens the board by number alone")
 end)
 
--- fails without #16: the guild window's line opened the News page by name, and a got order pinned its card over Guild
-test("ledger: Leaderboard, News and a got order land on what they became", function()
+-- A got order pinned its card over Guild before #16; the News is a page of its own again since 2026-12-01, and what
+-- opened it as the Leaderboard's view lands on it
+test("ledger: Leaderboard, News and a got order land where they are", function()
     local GK = bootLedger()
     local guild, gi = page(GK, "Leaderboard")
+    local _, ni = page(GK, "News")
     local orders = page(GK, "Kill orders")
     GK.OpenLedgerPage("News")
-    eq(GK.opened[#GK.opened], gi)
-    eq(guild.getView(), "news")
+    eq(GK.opened[#GK.opened], ni, "the News by its name: its own page")
+    GK.OpenLedgerView("Leaderboard", "news")
+    eq(GK.opened[#GK.opened], ni, "the Leaderboard's old News view: the News page")
     GK.OpenLedgerView("Leaderboard", "board")
-    eq(guild.getView(), "week", "from News, the board opens on the week")
+    eq(GK.opened[#GK.opened], gi)
+    eq(guild.getView(), "week", "the board opens on the week")
     guild.setView("all")
     GK.OpenLedgerPage("Leaderboard")
     eq(guild.getView(), "all", "on the board already: as it was")
@@ -5762,6 +5767,7 @@ test("rename by hand: with nothing kept of the old name, it says so rather than 
     sa.db.alts["Kari"].score, sa.db.alts["Kari"].guid, sa.db.alts["Kari"].copy = nil, nil, nil
     local N = altBoot("Edvard", { db = sa.db }, nil, "Player-1-0B0B0B0B")
     SlashCmdList.GRUDGEKEEPER("renamed Kari")
+    SlashCmdList.GRUDGEKEEPER("renamed Kari")                       -- no GUID to go by: asked twice
     assert(W.printed[#W.printed]:find("nothing of Kari's was kept", 1, true), W.printed[#W.printed])
     eq(N.db.alts["Kari"], nil, "the old name still goes")
 end)
@@ -5786,6 +5792,13 @@ test("rename by hand: /grudge renamed brings an old name over from its board row
     local _, sa = beforeRename(false)                                  -- renamed before entries kept a GUID
     local N = altBoot("Edvard", { db = sa.db }, nil, "Player-1-0B0B0B0B")
     eq(N.char.points, 0, "no GUID to go by: nothing at login")
+    -- nor at the first ask: it says what would come over, and the same again within a minute is the yes (2026-12-01)
+    SlashCmdList.GRUDGEKEEPER("renamed Kari")
+    eq(N.char.points, 0, "asked first: nothing moved")
+    assert(W.printed[#W.printed]:find("40 points, 8 kills", 1, true), W.printed[#W.printed])
+    W.advance(61)
+    SlashCmdList.GRUDGEKEEPER("renamed Kari")
+    eq(N.char.points, 0, "a minute on: asked again, not done")
     SlashCmdList.GRUDGEKEEPER("renamed Kari")
     eq(N.char.points .. "/" .. N.char.kills .. "/" .. N.char.deaths, "40/8/2", "the old name's own row on the board")
     eq(N.char.bestStreak, 5)
@@ -5798,6 +5811,18 @@ test("rename by hand: /grudge renamed brings an old name over from its board row
     eq(ok, false)
     eq(why, "that was another character, not this one.")
     eq(O.char.points, 0)
+end)
+
+-- A rename keeps the side: another side's name is another character, asked twice or not (2026-12-01)
+test("rename by hand: never a character of the other side", function()
+    local _, sa = beforeRename(false)
+    sa.db.alts["Kari"].side = "Horde"
+    local N = altBoot("Edvard", { db = sa.db }, nil, "Player-1-0B0B0B0B")
+    local ok, why = N.TakeOverRenamed("Kari", true)
+    eq(ok, false)
+    eq(why, "that was a character of the other side.")
+    eq(N.char.points, 0)
+    eq(N.db.alts["Kari"] ~= nil, true, "left as it was")
 end)
 
 test("alts: the copy has counts and times, and leaves out hits", function()

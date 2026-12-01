@@ -191,8 +191,8 @@ end
 
 local win
 local tab = 1
--- The Guild tab's view: the leaderboard's "week" (until you ask for all time) or "all", or the guild's "news".
--- Leaderboard and News were two tabs until 2026-11-29: eight tabs were too many (#16, part of #13).
+-- The Leaderboard tab's view: "week" (until you ask for all time) or "all". The News was a third view of it from
+-- 2026-11-29 (#16: "eight tabs were too many") to 2026-12-01, when it got its tab back (the owner).
 local guildView = "week"
 local offset = 0             -- the first row shown, per the list as it stands
 local selected = {}          -- [tab] = the key of the row whose detail is shown
@@ -1023,28 +1023,25 @@ GK.LedgerPages = {
           if #items > 0 then return nil end
           return { key = "me", select = { kind = "record", key = LIB.Me() } }
       end },
-    -- The leaderboard and the News, one tab since 2026-11-29 (#16) in the leaderboard's place, so what opens it by
-    -- number (GK.OpenWindow(2)) still finds it. Only the News has Only mine and a max: the board keeps you under
-    -- its top LIST_MAX at your own place (BoardItems), and its headings sort nothing. The first row is chosen by
-    -- itself.
-    -- Public (rule 7.2): this week's public leaderboard (PublicScores.lua, PublicBoard.lua), between All time and News
-    -- while the public board is on (rule 7.3), with the line it stands under at its foot (rule 6.2).
+    -- The leaderboard, in its place so what opens it by number (GK.OpenWindow(2)) still finds it. The News was a view of
+    -- it from 2026-11-29 (#16) until it got its tab back (the owner, 2026-12-01: "jeg tror jeg vil ha News tab
+    -- tilbake"). No Only mine and no max: the board keeps you under its top LIST_MAX at your own place (BoardItems), and
+    -- its headings sort nothing. The first row is chosen by itself.
+    -- Public (rule 7.2): this week's public leaderboard (PublicScores.lua, PublicBoard.lua), after All time while the
+    -- public board is on (rule 7.3), with the line it stands under at its foot (rule 6.2).
     { name = "Leaderboard", icon = MEDIA .. "rank_1", sortable = true,
-      max = function() return guildView == "news" and LIST_MAX or nil end,
       views = { "week", "all" },                            -- where a guildie's card looks (GK.ShowInLedger)
       keepView = true,                                      -- ...the one that is up first (RowAtHome)
       setView = function(view) guildView = view end,
       getView = function() return LeaderView() end,
       tag = function() return LeaderView() == "public" and "PUBLIC" or "GUILD ONLY" end,       -- PageTag
-      onlyMine = function() return guildView == "news" end,
+      onlyMine = function() return false end,
       -- the items come first in a refresh (Refresh), so their LeaderView puts Public back to This week for the rest
       items = function()
           if LeaderView() == "public" then return GK.PublicBoardItems() end
-          if guildView == "news" then return NewsItems() end
           return BoardItems()
       end,
       headings = function()
-          if guildView == "news" then return { { "What happened", 48 } } end
           return { { "#", 12 }, { "Name", NAME_X_RANKED + 4 }, { "K", BOARD_K, "CENTER" }, { "D", BOARD_D, "CENTER" },
               { "A", BOARD_A, "CENTER" }, { "Points", COL_RIGHT, "RIGHT", nil, nil, PointsHelp } }
       end,
@@ -1055,7 +1052,6 @@ GK.LedgerPages = {
           if GK.PublicActive and GK.PublicActive() then
               links[#links + 1] = { text = "Public", on = view == "public", click = function() guildView = "public" end }
           end
-          links[#links + 1] = { text = "News", on = view == "news", click = function() guildView = "news" end }
           return links
       end,
       -- Public says when it resets at its foot, after the line it stands under (rule 6.2)
@@ -1167,11 +1163,19 @@ GK.LedgerPages = {
           if #items > 0 then return nil end
           return { key = "me", select = { kind = "record", key = LIB.Me() } }
       end },
-    -- your own page, the last of the enemy's side: your card on the right, opened by itself (your row is
-    -- the first). Past the first two, so nothing opened by number moves (GK.AddLedgerPage).
+    -- The News, a tab of its own again after three days as a view of the Leaderboard (#16): "jeg tror jeg vil ha News tab
+    -- tilbake" (the owner, 2026-12-01). What happened in the guild, the latest first, with Only mine; the kill orders got
+    -- stay under Kill orders' Done, where #16 put them.
+    { name = "News", sortable = true, max = LIST_MAX, icon = ICONS .. "INV_Scroll_03",
+      tag = function() return "GUILD ONLY" end,      -- PageTag
+      items = function() return NewsItems() end,
+      headings = { { "What happened", 48 } } },
+    -- your own page: your card on the right, opened by itself (your row is the first). A step apart with Karma since
+    -- 2026-12-01 ("flytt tab You bort ved Karma", the owner), where it was the last of the enemy's side. Past the first
+    -- two, so nothing opened by number moves (GK.AddLedgerPage).
     -- No tag: your record goes to the guild, and with the public board on your week goes to it too, which its line says
     -- (the design's "You's sub line adds 'your week is on the public board too'").
-    { name = "You", items = YouItems, headings = {}, icon = ICONS .. "Ability_Warrior_BattleShout",
+    { name = "You", items = YouItems, headings = {}, icon = ICONS .. "Ability_Warrior_BattleShout", side = "right",
       sub = function()
           if GK.PublicActive and GK.PublicActive() then return "Your record; your week is on the public board too" end
           return "Your record, and what you did lately"
@@ -2073,7 +2077,7 @@ local function BuildList(page)
     page.sub:SetPoint("TOPLEFT", 12, -44)
     page.sub:SetJustifyH("LEFT")
     page.sub:SetWordWrap(false)
-    -- A choice of what the page shows - the Guild tab's This week, All time and News, Grudges' Killed me, Killed
+    -- A choice of what the page shows - the Leaderboard tab's This week and All time, Grudges' Killed me, Killed
     -- us most and the guild on watch, Kill orders' Guild, Mine and Done: an ink tab on the paper, in capitals, the
     -- chosen one in blood with a thick line under it, and a rule under the row of them (tabRule). The owner's pick from
     -- the mockup (2026-11-18), over a bronze switch and leather bookmarks; it took the place of the game's
@@ -3658,7 +3662,8 @@ Refresh = function()
         list.mine:Set("Only mine", GK.db.mineOnly == true)
     end
     -- the tail (the leaderboard's "resets in 1 day") at the tabs' right end, short of Only mine. Where the tabs leave
-    -- it no room (Leaderboard's four with the public board on), in the bottom left, level with the page count, where a
+    -- it no room (the game's font is wider than ours, and Leaderboard had four tabs while the News was one), in the
+    -- bottom left, level with the page count, where a
     -- picker would be; on a page with a picker or a foot line there, not at all.
     local pick = last and def.picker and def.picker() or nil
     local tailRight = mineShown and list.mine.width + 14 or 12
@@ -3785,10 +3790,10 @@ function GK.OpenWindow(page)
     Refresh()
 end
 
--- The pages that became the Leaderboard tab's views on 2026-11-29 (#16), by their old names: what opens one by name
--- lands on what it became (GK.OpenLedgerView). "Guild" was the tab's name until 2026-11-30, when the public board's
--- leaderboard came beside the guild's and it took back its own (#28, the owner).
-local MERGED = { News = "news", Guild = "board" }
+-- The Leaderboard's old name, "Guild" until 2026-11-30, when the public board's leaderboard came beside the guild's and
+-- it took back its own (#28, the owner): what opens it by that name lands on it (GK.OpenLedgerView). The News, a view of
+-- it from 2026-11-29 (#16), is a page of its own again since 2026-12-01.
+local MERGED = { Guild = "board" }
 
 --- A page by its name ("Grudges"): past the first two, a page's number can move (GK.AddLedgerPage).
 function GK.OpenLedgerPage(name)
@@ -3855,16 +3860,17 @@ function GK.ShowLedgerSettings()
 end
 
 --- The ledger at a page found by its name, in one of its views: Grudges' "me", "killed" or "guild"; Leaderboard's
---- "week", "all", "public" (while the public board is on), "news", or "board" (the leaderboard, on the week or all time
---- as it was); Kill orders' "guild",
---- "mine" or "done". The News's old "orders" view is Kill orders' Done.
+--- "week", "all", "public" (while the public board is on), or "board" (the leaderboard, on the week or all time as it
+--- was); Kill orders' "guild", "mine" or "done". The News's old "orders" view is Kill orders' Done, and the
+--- Leaderboard's "news" view (#16) the News page.
 function GK.OpenLedgerView(name, view)
     if name == "News" and view == "orders" then name, view = "Kill orders", "done" end
+    if name == "Leaderboard" and view == "news" then name, view = "News", nil end
     if MERGED[name] then name, view = "Leaderboard", MERGED[name] end
     if name == "Grudges" then grudgesView = (view == "guild" or view == "killed") and view or "me" end
     if name == "Leaderboard" then
         if view == "board" then guildView = guildView == "all" and "all" or "week"
-        else guildView = (view == "all" or view == "news" or view == "public") and view or "week" end
+        else guildView = (view == "all" or view == "public") and view or "week" end
     end
     if name == "Kill orders" then ordersPage.view = (view == "mine" or view == "done") and view or "guild" end
     GK.OpenLedgerPage(name)

@@ -1699,6 +1699,7 @@ end
 
 SLASH_GRUDGEKEEPER1 = "/grudge"
 SLASH_GRUDGEKEEPER2 = "/grudgekeeper"
+local renamedAsked             -- /grudge renamed's first ask, where Alts.lua wants it twice: { key, at = GetTime() }
 SlashCmdList.GRUDGEKEEPER = function(msg)
     local cmd = strtrim((msg or ""):lower())
     if cmd == "" then
@@ -1749,8 +1750,17 @@ SlashCmdList.GRUDGEKEEPER = function(msg)
         if not key then
             print(TAG .. ": write the character's old name after it: /grudge renamed Old Name")
         else
-            local ok, why = GK.TakeOverRenamed(key)
-            if ok and why then
+            -- the same name again within a minute is the yes, where Alts.lua asks for one
+            local sure = renamedAsked ~= nil and renamedAsked.key == key and GetTime() - renamedAsked.at <= 60
+            renamedAsked = nil
+            local ok, why, s = GK.TakeOverRenamed(key, sure)
+            if not ok and why == "confirm" then
+                renamedAsked = { key = key, at = GetTime() }
+                s = type(s) == "table" and s or {}
+                print(("%s: this adds %s's record (%d points, %d kills) and grudges to this character, and the old name "
+                    .. "leaves your lists. Type the same again within a minute to go ahead."):format(TAG, GK.Show(key),
+                    tonumber(s.points) or 0, tonumber(s.kills) or 0))
+            elseif ok and why then
                 if GK.SendBoard then GK.SendBoard() end
                 print(("%s: %s's record and grudges are this character's now."):format(TAG, GK.Show(key)))
             elseif ok then

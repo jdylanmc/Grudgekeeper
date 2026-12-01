@@ -110,7 +110,8 @@ to this file.
 ## 7. Where it shows
 
 7.1 Kill orders: Guild · Public · Mine · Done. Mine holds your orders from both sides. (1) **Picked**
-7.2 Leaderboard, the guild tab from #16: This week · All time · Public · News. Public shows this week only.
+7.2 Leaderboard, the guild tab from #16: This week · All time · Public (the News a tab of its own again since
+    2026-12-01). Public shows this week only.
     (9, 15) **Picked**
 7.3 Public shows only while the switch is on.
 7.4 While the switch is on, every page's title says who sees it: GUILD ONLY, PUBLIC, or ONLY YOU (the Death Note). Mine
