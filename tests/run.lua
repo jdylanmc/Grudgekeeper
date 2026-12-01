@@ -7020,6 +7020,79 @@ end, {
     { "ours said", "    SayDispute(o, true)\n    if GK.Changed then GK.Changed() end", "    if GK.Changed then GK.Changed() end", PO },
 })
 
+-- The refusal lock (rule 4.8, the owner, 2026-12-01: "hva med bounty lock hvis du har X disputes?", then "bygge"): at
+-- least 3 refused this past week and more than half of what was owed, and every client takes no new order and no new
+-- gold from that player. Fails without it: a dodger kept posting and backing.
+controlled("public orders: the refusal lock - 3 refused and over half of it, on every client; 3 of 6 is no lock", function()
+    local GK = boardOn()
+    -- six orders: Edvard backs four of them, Gærd all six; all six claimed
+    local PEER6 = GAERD
+    for id = 1, 3 do
+        W.hearBoard(KARI, order(GK, { id = id, name = nameOf("Orc", id) }))
+        W.hearBoard("Peer Four", order(GK, { id = id, name = nameOf("Orc", 3 + id) }))
+    end
+    for id = 1, 3 do
+        W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, id, 10000, 40))
+        W.hearBoard(PEER6, signed(GK, "G", 1, KARI, id, 10000, 40))
+        W.hearBoard(PEER6, signed(GK, "G", 1, "Peer Four", id, 10000, 40))
+    end
+    W.hearBoard(EDVARD, signed(GK, "G", 1, "Peer Four", 1, 10000, 40))
+    W.hearBoard("Peer Eight", signed(GK, "G", 1, "Peer Four", 2, 10000, 40))
+    for id = 1, 3 do
+        W.hearBoard("Peer One", signed(GK, "K", 1, KARI, id, 45))
+        W.hearBoard("Peer Two", signed(GK, "K", 1, "Peer Four", id, 45))
+    end
+    -- one refused of one: all of it, but under the floor
+    W.hearBoard("Peer Eight", signed(GK, "D", 1, "Peer Four", 2, "Peer Two", 1, 40))
+    W.hearBoard("Peer Eight", order(GK, { id = 1, name = nameOf("Orc", 20) }))
+    assert(held(GK, "Peer Eight", 1), "1 refused of 1: under the floor, no lock")
+    -- Edvard refuses three of the four he owed; Gærd three of her six
+    for id = 1, 2 do W.hearBoard(EDVARD, signed(GK, "D", 1, KARI, id, "Peer One", 1, 40)) end
+    W.hearBoard(EDVARD, order(GK, { id = 8, name = nameOf("Orc", 8) }))
+    assert(held(GK, EDVARD, 8), "2 refused of 4: no lock")
+    W.hearBoard(EDVARD, signed(GK, "D", 1, KARI, 3, "Peer One", 1, 40))
+    W.hearBoard(EDVARD, order(GK, { id = 9, name = nameOf("Orc", 9) }))
+    eq(held(GK, EDVARD, 9), nil, "3 refused of 4: his new order is not taken")
+    W.hearBoard("Peer Five", order(GK, { id = 1, name = nameOf("Orc", 15) }))
+    W.hearBoard(EDVARD, signed(GK, "G", 1, "Peer Five", 1, 10000, 40))
+    eq(held(GK, "Peer Five", 1).pot[EDVARD], nil, "...nor new gold")
+    for id = 1, 3 do W.hearBoard(PEER6, signed(GK, "D", 1, KARI, id, "Peer One", 1, 40)) end
+    W.hearBoard(PEER6, order(GK, { id = 10, name = nameOf("Orc", 10) }))
+    assert(held(GK, PEER6, 10), "3 refused of 6: not more than half, no lock")
+end, {
+    { "the share", "return refused >= REFUSE_MIN and refused * 2 > owed, refused, owed",
+      "return refused >= REFUSE_MIN, refused, owed", PO },
+    { "the floor", "return refused >= REFUSE_MIN and refused * 2 > owed, refused, owed",
+      "return refused * 2 > owed, refused, owed", PO },
+    { "orders", "    if Refuser(who) then return end                      -- rule 4.8, by the refusals we heard this past week\n",
+      "", PO },
+    { "gold", "    if Refuser(who) and (not o.pot[who] or copper > (o.pot[who].c or 0)) then return end\n", "", PO },
+})
+
+-- Ours under the refusal lock (rule 4.8): posting and new gold say why; taking a pledge back still works.
+controlled("public orders: under the refusal lock we post and back nothing new, and say why", function()
+    local GK = boardOn()
+    local owed = {}
+    for id = 1, 3 do
+        W.hearBoard(KARI, order(GK, { id = id, name = nameOf("Orc", id) }))
+        assert(GK.PublicPledge(KARI, id, 10000))
+        W.hearBoard("Peer One", signed(GK, "K", 1, KARI, id, 45))
+        owed[id] = held(GK, KARI, id)
+    end
+    for id = 1, 2 do assert(GK.PublicRefuse(owed[id])) end
+    GK.char.foes[GANK] = { k = 0, d = 1, hits = {}, last = time(), lastDeath = time() - 60 }
+    local t = { key = GANK, rf = "Orc", l = 52 }
+    assert(GK.PublicCanPost(t), "2 refused of 3: no lock")
+    assert(GK.PublicRefuse(owed[3]))
+    eq(select(2, GK.PublicCanPost(t)), "You refused to pay 3 of 3 public bounties this past week: no new ones for now.")
+    W.hearBoard("Peer Two", order(GK, { id = 1, name = nameOf("Orc", 4) }))
+    eq(select(2, GK.PublicPledge("Peer Two", 1, 10000)),
+        "You refused to pay 3 of 3 public bounties this past week: no new gold for now.")
+end, {
+    { "posting", '    if locked then\n        return false, ("You refused to pay %d of %d public bounties this past week: no new ones for now."):format(refused, owed)\n    end\n', "", PO },
+    { "backing", "    if locked and copper > 0 then", "    if false then", PO },
+})
+
 -- Hide this target (rule 5.7, 2026-12-01): every order on a player, whoever posted it, off your board and its near
 -- warning, but your own; listed with the hidden players, and Unhide brings it back. Fails without it: no such hide.
 controlled("public orders: hide a target - their orders off the board but yours, listed, and back by Unhide", function()

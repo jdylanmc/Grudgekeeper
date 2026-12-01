@@ -93,6 +93,13 @@ to this file.
     gold on that order before its claim, and only for its hunter, once per sender and order; paying after takes it
     back. **Picked** (the owner, 2026-12-01, on Daniel's proposal: "burde både hunter og den som disputer få mark?" -
     yes, as counts of totals). Until then disputes were kept in your own saved file and never sent.
+4.8 The refusal lock: a player who refused to pay at least 3 of what they owed this past week, and more than half of
+    it, posts and backs no public order, and every client drops a new order or new gold from them; a pledge can
+    always be taken back, and paying after takes a refusal back. A share and a floor, not a number: 3 refused of 30,
+    against hunters who lied, is no lock; 3 of 4 is. Hunters are never locked by disputes: refusing together must not
+    shut an honest one out. **Picked** (the owner, 2026-12-01: "hva med bounty lock hvis du har X disputes?", then
+    "bygge"); with Daniel to weigh. 4.4's own-client lock stays beside it: one for the debt left unanswered, this one
+    for refusing too much.
 4.7 A public order's card says how its poster has paid out this past week, as your own client heard it: of their
     orders claimed more than a day ago or marked paid, how many they marked paid. Never sent. **Picked** (the owner,
     2026-12-01)

@@ -32,6 +32,11 @@ local LEVEL_GAP = 10                    -- rule 2.9: never on someone more than 
 -- rule 4.4 on the public board as on the guild's (Guild.lua OWED_LOCK): a share owed this long with no answer - paid,
 -- or I won't pay - stops our own new public orders. Only our own client can know it, so only ours keeps it.
 local OWED_LOCK = 3 * GK.DAY
+-- rule 4.8, the refusal lock (the owner, 2026-12-01: "hva med bounty lock hvis du har X disputes?", then "bygge"): a
+-- player who refused to pay at least REFUSE_MIN of what they owed this past week, and more than half of it, posts and
+-- backs no public order, on any client - refusals are said on the channel (rule 4.6), so every client can count them.
+-- A share and a floor, not a number: three refused of thirty, against hunters who lied, is no dodger; three of four is.
+local REFUSE_MIN = 3
 -- rule 3.6, choice 14 (the owner's draft A, Daniel agrees, 2026-12-01): a claimer more than this many levels under the
 -- target is shown in red, with why, and never proven either way
 local CLAIM_GAP = 10
@@ -167,6 +172,14 @@ local function NotForTheBoard(key, poster, rf)
     return nil
 end
 
+--- Over the refusal lock (rule 4.8): refused at least REFUSE_MIN of what they owed this past week, and more than half.
+--- Returns that, and the counts.
+local function Refuser(who)
+    local owed, refused = 0, 0
+    if GK.PublicPayerRecord then owed, refused = GK.PublicPayerRecord(who) end
+    return refused >= REFUSE_MIN and refused * 2 > owed, refused, owed
+end
+
 --- Killed you, or one of your guild, in the last 7 days, as your own client saw it (rule 2.2, choice 2).
 local function KilledUsLately(key, now)
     local f = GK.char and GK.char.foes and GK.char.foes[key]
@@ -294,6 +307,11 @@ function GK.PublicCanPost(t)
             return false, ("You owe %s a public bounty from 3 days ago: pay it, or answer it on its card."):format(GK.Show(d.to))
         end
     end
+    -- refused too much of what we owed this past week (rule 4.8): no new orders from us, on any client
+    local locked, refused, owed = Refuser(me)
+    if locked then
+        return false, ("You refused to pay %d of %d public bounties this past week: no new ones for now."):format(refused, owed)
+    end
     local no = NotForTheBoard(key, me, t.rf)
     if no then return false, "Not on the public board: " .. no .. "." end
     if not KilledUsLately(key, now) then return false, "Only someone who killed you or your guild in the last 7 days." end
@@ -353,6 +371,11 @@ function GK.PublicPledge(poster, id, copper)
     copper = Int(copper, 0, MAX_PLEDGE)
     if not copper then return false, "At most 10 gold." end
     if not o.pot[me] and copper > 0 and Count(o.pot) >= MAX_BACKERS then return false, "It has 10 backers." end
+    -- refused too much this past week (rule 4.8): no new gold, but a pledge can always be taken back
+    local locked, refused, owed = Refuser(me)
+    if locked and copper > 0 then
+        return false, ("You refused to pay %d of %d public bounties this past week: no new gold for now."):format(refused, owed)
+    end
     if o.pledgedAt and now - o.pledgedAt < PLEDGE_GAP then return false, "Wait a few minutes to change it." end
     o.pot[me] = copper > 0 and { c = copper, t = now } or nil
     o.pledgedAt = now
@@ -436,6 +459,7 @@ local function OnOrder(who, f)
     end
     if Paused(s, target, now) then return end
     if TooFarBelow(f[16], f[9]) then return end          -- rule 2.9, by the levels the order says
+    if Refuser(who) then return end                      -- rule 4.8, by the refusals we heard this past week
     if OpenOf(s, who) >= MAX_OPEN_PER_POSTER then return end
     -- one order on a player (rule 2.6): the one posted first stays, on every client
     local other = OpenOn(s, target, who)
@@ -488,6 +512,8 @@ local function OnPledge(who, f)
         return
     end
     if not o.pot[who] and Count(o.pot) >= MAX_BACKERS then return end
+    -- over the refusal lock (rule 4.8): no new gold and no more of it; taking it back is above, always
+    if Refuser(who) and (not o.pot[who] or copper > (o.pot[who].c or 0)) then return end
     o.pot[who] = { c = copper, t = time() }
 end
 
@@ -649,10 +675,12 @@ end
 --- them someone with gold on it disputed (rule 4.6). Returns claims, disputed.
 function GK.PublicHunterRecord(who)
     local s = Store()
-    local claims, disputed = 0, 0
+    local claims, disputed, now = 0, 0, time()
     if not s then return 0, 0 end
     for _, o in pairs(s.orders) do
-        if o.hunter == who and (o.state == "c" or o.state == "p") then
+        -- this past week only: an order we keep longer (ours, or one we backed) would count longer here than on a
+        -- client that keeps it a week, and the refusal lock (rule 4.8) must read alike on every client
+        if o.hunter == who and (o.state == "c" or o.state == "p") and now - (o.closedAt or now) < KEEP_CLOSED then
             claims = claims + 1
             if o.disputes and next(o.disputes) then disputed = disputed + 1 end
         end
@@ -664,10 +692,10 @@ end
 --- and how many of them they refused (rule 4.6). Returns owed, refused.
 function GK.PublicPayerRecord(who)
     local s = Store()
-    local owed, refused = 0, 0
+    local owed, refused, now = 0, 0, time()
     if not s then return 0, 0 end
     for _, o in pairs(s.orders) do
-        if (o.state == "c" or o.state == "p") and o.hunter and o.hunter ~= who
+        if (o.state == "c" or o.state == "p") and o.hunter and o.hunter ~= who and now - (o.closedAt or now) < KEEP_CLOSED
             and ((o.poster == who and (o.reward or 0) > 0) or (o.pot and o.pot[who])) then
             owed = owed + 1
             if o.disputes and o.disputes[who] then refused = refused + 1 end
