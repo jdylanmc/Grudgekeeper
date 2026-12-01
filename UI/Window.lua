@@ -1067,8 +1067,11 @@ GK.LedgerPages = {
           links[#links + 1] = { text = "Done", on = v == "done", click = function() ordersPage.view = "done" end }
           return links
       end,
-      -- under the list, so nobody takes Done for all there is
+      -- under the list, so nobody takes Done for all there is; and under Public, that a stranger's claim is their word
+      -- (rule 4.1: "You decide whether to pay", the design's line on the Public view, asked for on #47 by Daniel,
+      -- 2026-12-01)
       foot = function()
+          if ordersPage.view == "public" then return "A claim is the claimer's word. You decide whether to pay." end
           if ordersPage.view ~= "done" then return nil end
           return "Kill orders the guild got in the last week. The open ones are under Guild."
       end,

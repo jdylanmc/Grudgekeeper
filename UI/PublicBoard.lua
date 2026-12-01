@@ -237,9 +237,11 @@ function GK.PublicCard(poster, id)
         -- ("the claimer's level, the target's level, the gap, and where each level came from", Daniel, 2026-12-01)
         local gap, hl, tl
         if GK.PublicClaimGap then gap, hl, tl = GK.PublicClaimGap(o) end
+        -- as a sentence: "the red line should read like a normal sentence, for example 'Kari is 40 levels below the
+        -- target (20 against 60).'" (Daniel, 2026-12-01)
         if gap then
-            Say("Level", Red(("%s level %d, %d under the target (%d). As the claim and the order say: not proof.")
-                :format(o.hunter == me and "You were" or (GK.Show(o.hunter) .. " was"), hl, gap, tl)))
+            Say("Level", Red(("%s %d levels below the target (%d against %d).")
+                :format(o.hunter == me and "You are" or (GK.Show(o.hunter) .. " is"), gap, hl, tl)))
         end
         if o.claim and o.claim.heard == false then
             Say(nil, "Their claim was not heard here: the poster's order names them.")

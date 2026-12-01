@@ -250,14 +250,20 @@ end
 
 --- Our open orders, and our pledges on open orders, said again: no one asks (rule 8.5), so a client that joins later
 --- hears them this way. A backer says theirs as the poster says the order, or a late client never sees the pot.
+--- And our claims (rule 3.7): a poster who was away when we got their target never heard our K, kept the order open
+--- and owed nothing ("What happens while the poster is offline?", Daniel, 2026-12-01). So a claim is said again with
+--- the rest, until its poster says it is paid or the order would have run out: our own claim, nothing relayed. A
+--- client that has the order closed already reads it as nothing (OnClaim), so a repeat costs the hunter no claim.
 local function SayAll()
     local s = Store()
     if not (s and GK.PublicActive and GK.PublicActive()) then return end
-    local me = Me()
+    local me, now = Me(), time()
     for _, o in pairs(s.orders) do
         if o.state == "o" then
             if o.poster == me then SayOrder(o)
             elseif o.pot and o.pot[me] then SayPledge(o, o.pot[me].c) end
+        elseif o.state == "c" and o.hunter == me and o.poster ~= me and (o.expires or 0) > now then
+            GK.PublicSend(Msg("K", PROTO, o.poster, o.id, o.claim and o.claim.l or MyLevel()), "K#" .. Key(o.poster, o.id))
         end
     end
 end

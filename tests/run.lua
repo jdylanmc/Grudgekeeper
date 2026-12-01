@@ -6959,7 +6959,7 @@ controlled("public orders: a claimer more than 10 levels under the target shows 
     eq(GK.PublicClaimGap(held(GK, KARI, 2)), nil, "5 under is nothing to show")
     local said
     for _, l in ipairs(GK.PublicCard(KARI, 1).lines) do if l:find("^Level:") then said = l end end
-    assert(said and said:find("Edvard was level 40, 15 under the target %(55%)"), tostring(said))
+    assert(said and said:find("Edvard is 15 levels below the target %(40 against 55%)%."), tostring(said))
     assert(said:find("|cff", 1, true), "in red")
     for _, l in ipairs(GK.PublicCard(KARI, 2).lines) do assert(not l:find("^Level:"), "no level line at 5 under") end
 end, {
@@ -7164,6 +7164,38 @@ end, {
     { "a claim", 'if o.n == v.key and o.state == "o" and o.poster ~= me then', "if false then", PO },
     { "our own three", "if c.hn >= CLAIMS_PER_HOUR or c.dn >= CLAIMS_PER_DAY then return end   -- our own",
         "if false then return end", PO },
+})
+
+-- Rule 3.7 (the owner, 2026-12-01: "Ja, gjenta", on Daniel's question what happens while the poster is offline): our
+-- claim is said again with our orders, until its poster says it is paid or the order would have run out. Fails without
+-- it: a claim went out once, and a poster away at the time never heard it.
+controlled("public orders: our claim said again until it is paid or the order would have run out", function()
+    local GK = boardOn()
+    W.hearBoard(KARI, order(GK, { id = 1, name = GANK, expires = time() + 3 * 3600 }))
+    -- runs out before the minute after joining says ours again (AFTER_JOIN), let alone the quarter's
+    W.hearBoard(KARI, order(GK, { id = 2, name = nameOf("Orc", 2), expires = time() + 40 }))
+    W.advance(10)
+    GK.PublicKilled({ key = GANK })
+    GK.PublicKilled({ key = nameOf("Orc", 2) })
+    local function Ks(id)
+        local head, n = "K;1;" .. KARI .. ";" .. id .. ";", 0
+        for _, m in ipairs(W.boardSent) do if m.text:sub(1, #head) == head then n = n + 1 end end
+        return n
+    end
+    W.advance(30)
+    W.boardSent = {}
+    W.advance(20 * 60)
+    assert(Ks(1) >= 1, "said again within the quarter")
+    eq(Ks(2), 0, "not past when the order would have run out")
+    -- the poster says it is paid: no more
+    W.hearBoard(KARI, order(GK, { id = 1, rev = 2, name = GANK, state = "p", hunter = ME, expires = time() + 3 * 3600 }))
+    W.boardSent = {}
+    W.advance(20 * 60)
+    eq(Ks(1), 0, "paid: not said again")
+end, {
+    { "said again", 'elseif o.state == "c" and o.hunter == me and o.poster ~= me and (o.expires or 0) > now then',
+      "elseif false then", PO },
+    { "while it would run", 'and o.poster ~= me and (o.expires or 0) > now then', "and o.poster ~= me then", PO },
 })
 
 controlled("public orders: ours said again every quarter of an hour, and a minute after joining", function()

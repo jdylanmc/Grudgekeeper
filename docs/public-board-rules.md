@@ -72,6 +72,11 @@ to this file.
     counts as your own client sees it, and against the level history (5.3). (14) **Agreed** (the owner's draft, Daniel
     agrees, 2026-12-01). Built in #47: the claim's row and card in red, the card saying both levels and the gap, as
     the claim and the order say them, and never as proof. Not built: witnesses, the level history. Open: the rate.
+3.7 A hunter says their claim again with their own orders, every quarter of an hour, until its poster says it is
+    paid or the order would have run out. So a poster who was away when it was claimed hears it when back, gets its
+    letter and owes as anyone with gold on it. A client that has the order closed reads a repeat as nothing, so it
+    costs the hunter no claim. **Picked** (the owner, 2026-12-01: "Ja, gjenta", on Daniel's question in 13; Daniel the
+    same evening: "the order waits ... the poster's client goes through them when they log back in")
 
 ## 4. Paying
 
