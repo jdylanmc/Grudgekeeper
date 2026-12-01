@@ -381,9 +381,12 @@ end
 -- bronze rammen osv fra spillet (samme som add to kill order) med fin punkliste osv og mer som vanlig patch notes ...
 -- jeg vil ha Patch notes og noe mer forklarende under noen punkter om det trengs" (the owner, 2026-11-23). An update's
 -- letter by the icon still says there is news; opening it opens these. /grudge news opens the latest.
--- { version, date, { { heading, { { lead, text, more } ... } } ... }, button }: more is the line under a point, when
--- it needs one; button, { words, what it does }, stands beside Close ("forholdsvis kort, og med en 'open settings'
--- knapp som kan sende de til settings", the owner, 2026-11-24).
+-- { version, date, { { heading, { { lead, text, more } ... } } ... }, button, thanks = { lead, text } }: more is the
+-- line under a point, when it needs one; button, { words, what it does }, stands beside Close ("forholdsvis kort, og med
+-- en 'open settings' knapp som kan sende de til settings", the owner, 2026-11-24); thanks, a version's thank you, in a
+-- frame of its own above the rest ("thanks kan stå øverst!", the owner, 2026-12-01).
+-- Drawn as B of three (the owner's pick, 2026-12-01: "velg B", after "liker ikke formateringa og wording"): each
+-- point's lead a line of its own in the title's type, the text under it, a faint rule between points.
 local PATCH_NOTES = {
     ["1.12.0"] = { "23 November 2026", {
         { "New", {
@@ -424,25 +427,26 @@ local PATCH_NOTES = {
             { "Banished", "The YippYapp page that crept into your Options has been banished." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
+    -- shorter, a point each, as the owner approved them in the preview (2026-12-01)
     ["1.15.0"] = { "30 November 2026", {
         { "New", {
-            { "Unpaid bounties", "If you still owe a bounty three days after the kill order was fulfilled, you can't post new kill orders until you have paid it.",
-              "Gold you send the hunter by mail or in a trade is marked as paid by itself." },
-            { "Renaming a character", "Your score, grudges and Death Note now stay with a character when it changes its name.",
-              "Renamed before this update? Type /grudge renamed followed by the old name." },
+            { "Pay what you owe", "Owe a bounty for three days after the kill? You can't post new kill orders until it's paid.",
+              "Mail the gold or trade it to the hunter, and it's marked paid on its own." },
+            { "Renamed characters", "Score, grudges and Death Note now follow a character through a name change.",
+              "Renamed before this update? Type /grudge renamed and the old name." },
         } },
         { "Changed", {
-            { "Leaderboard", "Leaderboard and News are one tab now. Pick This week, All time or News at the top of it." },
-            { "Kill orders", "Its views are Guild, Mine and Done. Done lists the orders the guild got in the last week." },
-            { "Karma", "Shame and Kudos are one tab now, called Karma. Pick Shame or Kudos at the top of its page." },
-            { "Post a kill order", "Kill orders that are already open are listed first, so you can add gold to one instead of posting it twice. To post a new one, type the full name: first name and surname." },
-            { "Death Note targeting warning", "Marked BETA under Settings, Warnings. It relies on enemy nameplates and hasn't been fully tested yet." },
-            { "Names", "Cyrillic, Korean and Chinese names now show on splashes and toasts, and Skyborne players show their race portrait on letters and cards." },
+            { "Leaderboard", "Leaderboard and News share one tab. Pick This week, All time or News at the top." },
+            { "Kill orders", "Now Guild, Mine and Done. Done shows the orders your guild finished this past week." },
+            { "Karma", "Shame and Kudos share one tab, called Karma." },
+            { "Post a kill order", "Orders already open come first, so you add gold instead of posting twice. A new order needs the full name." },
+            { "Targeting warning", "Marked BETA: it relies on enemy nameplates and is still being tested." },
+            { "Names", "Cyrillic, Korean and Chinese names show on splashes and toasts, and Skyborne get their own portrait." },
         } },
         -- the next version's, told here so it is not a surprise: "kanskje en liten note i .15 om at public er på vei?"
         -- (the owner, 2026-12-01)
         { "Coming next", {
-            { "The public board", "Kill orders and a weekly leaderboard shared with players on your side, not only your guild. Being tested now, and off until you turn it on." },
+            { "The public board", "Kill orders and a weekly leaderboard shared with your whole side. Being tested now." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }
@@ -451,10 +455,6 @@ GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/s
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
 local notes
-
---- A colour of the skin's as a |c code, for a point's lead word in the line it opens.
-local function Hex(c) return ("|cff%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
-    math.floor(c[3] * 255 + 0.5)) end
 
 local function BuildNotes()
     local f = GK.MakeFrameSheet("GrudgekeeperPatchNotes", NOTES_W, NOTES_H, "Grudgekeeper")
@@ -486,7 +486,19 @@ local function BuildNotes()
             self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * 40)))
         end)
     end
-    f.lines = {}
+    f.lines, f.rules = {}, {}
+    -- a version's thank you, above the rest: its lead and words in a thin frame of the blood ink
+    f.thanks = CreateFrame("Frame", nil, f.body, "BackdropTemplate")
+    f.thanks:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1 })
+    f.thanks.lead = f.thanks:CreateFontString(nil, "ARTWORK")
+    f.thanks.lead:SetPoint("TOPLEFT", 12, -10)
+    f.thanks.lead:SetJustifyH("LEFT")
+    f.thanks.text = f.thanks:CreateFontString(nil, "ARTWORK")
+    f.thanks.text:SetPoint("TOPLEFT", f.thanks.lead, "BOTTOMLEFT", 0, -3)
+    f.thanks.text:SetJustifyH("LEFT")
+    f.thanks.text:SetSpacing(2)
+    f.thanks:Hide()
     f.close = GK.FrameButton(f, "Close", 110, function() f:Hide() end)
     f.close:SetPoint("BOTTOMRIGHT", -16, 14)
     -- a version's way to what it is about (Open settings): the notes close, and there it opens
@@ -514,6 +526,19 @@ local function NotesLine(i, colour, font, size)
     return fs
 end
 
+--- The next faint rule between two points, made once and kept.
+local function NotesRule(i)
+    local t = notes.rules[i]
+    if not t then
+        t = notes.body:CreateTexture(nil, "ARTWORK")
+        t:SetHeight(1)
+        notes.rules[i] = t
+    end
+    GK.Paint(t, "rule")
+    t:Show()
+    return t
+end
+
 --- Open the patch notes of a version (none: the latest). Drawn anew each time, in the skin of the moment.
 function GK.OpenPatchNotes(version)
     local p = PATCH_NOTES[version or PATCH_LATEST] or PATCH_NOTES[PATCH_LATEST]
@@ -523,33 +548,65 @@ function GK.OpenPatchNotes(version)
     f.head:SetText("Patch notes")
     GK.Ink(f.sub, GK.FADED, GK.TEXT_FONT, 11)
     f.sub:SetText(("Version %s \194\183 %s"):format(version or PATCH_LATEST, p[1]))
-    local y, n = 0, 0
-    local function Put(fs, x, gap)
+    local y, n, r = 0, 0, 0
+    -- role: what a line is, for tools/smoke_grudgekeeper.py to read (head, lead, text, more)
+    local function Put(fs, role, gap)
+        fs.role = role
         fs:ClearAllPoints()
-        fs:SetPoint("TOPLEFT", x, -y)
-        fs:SetWidth(NOTES_TEXT_W - x)
+        fs:SetPoint("TOPLEFT", 0, -y)
+        fs:SetWidth(NOTES_TEXT_W)
         y = y + (fs:GetStringHeight() or 12) + gap
     end
+    -- the thank you first, in its frame
+    local thanks = f.thanks
+    thanks:SetShown(p.thanks ~= nil)
+    if p.thanks then
+        GK.Ink(thanks.lead, GK.BLOOD, GK.TITLE_FONT, 16)
+        thanks.lead:SetText(p.thanks[1])
+        GK.Ink(thanks.text, GK.INK, GK.TEXT_FONT, 12)
+        thanks.text:SetWidth(NOTES_TEXT_W - 24)
+        thanks.text:SetText(p.thanks[2])
+        local tall = 10 + (thanks.lead:GetStringHeight() or 16) + 3 + (thanks.text:GetStringHeight() or 12) + 10
+        thanks:ClearAllPoints()
+        thanks:SetPoint("TOPLEFT", 0, -y)
+        thanks:SetSize(NOTES_TEXT_W, tall)
+        thanks:SetBackdropColor(1, 1, 1, 0.12)
+        thanks:SetBackdropBorderColor(GK.BLOOD[1], GK.BLOOD[2], GK.BLOOD[3], 0.35)
+        y = y + tall + 4
+    end
     for si, section in ipairs(p[2]) do
-        if si > 1 then y = y + 10 end
+        if si > 1 or p.thanks then y = y + 8 end
         n = n + 1
         local h = NotesLine(n, GK.BLOOD, GK.TITLE_FONT, 17)
         h:SetText(section[1])
-        Put(h, 0, 6)
-        for _, point in ipairs(section[2]) do
+        Put(h, "head", 5)
+        for pi, point in ipairs(section[2]) do
+            if pi > 1 then
+                r = r + 1
+                local rule = NotesRule(r)
+                rule:ClearAllPoints()
+                rule:SetPoint("TOPLEFT", 0, -(y + 1))
+                rule:SetWidth(NOTES_TEXT_W)
+                y = y + 8
+            end
+            n = n + 1
+            local lead = NotesLine(n, GK.BLOOD, GK.TITLE_FONT, 15)
+            lead:SetText(point[1])
+            Put(lead, "lead", 1)
             n = n + 1
             local fs = NotesLine(n, GK.INK, GK.TEXT_FONT, 12)
-            fs:SetText(("\226\128\162  %s%s|r - %s"):format(Hex(GK.BLOOD), point[1], point[2]))
-            Put(fs, 4, point[3] and 3 or 7)
+            fs:SetText(point[2])
+            Put(fs, "text", point[3] and 3 or 6)
             if point[3] then
                 n = n + 1
                 local more = NotesLine(n, GK.FADED, GK.TEXT_FONT, 11)
                 more:SetText(point[3])
-                Put(more, 18, 7)
+                Put(more, "more", 6)
             end
         end
     end
     for i = n + 1, #f.lines do f.lines[i]:Hide() end
+    for i = r + 1, #f.rules do f.rules[i]:Hide() end
     local go = p[3]
     f.goFn = go and go[2] or nil
     if go then f.go:SetText(go[1]) end
