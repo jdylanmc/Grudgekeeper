@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Thank you, snupy.** snupy (twitch.tv/snupy) installed Grudgekeeper back when about a hundred people had it, and has helped with feedback and ideas ever since. Nearly 9,000 of you have it now. A grudge kept is a grudge shared, and so is a thank you.
+- **The public board.** Your grudges no longer stop at your guild. Turn it on under Settings, Public board, and you share kill orders and a weekly leaderboard with players on your side outside your guild. It is off until you turn it on, nothing goes out before, and it talks over a hidden channel you never see in chat.
+- **Public kill orders.** Pick Public at the bottom of Post a kill order, and everyone on your side with the board on sees it under Kill orders, Public. Only someone who killed you or your guild in the last week can go up, with up to 50g from you and up to 10g from each of ten backers, for 48 hours. Somebody spawn-camping the flight master? Now the whole side can be paid to object.
+- **Claims and paying.** The first killing blow on the target claims the order. Everyone who put gold on it gets a letter, and what you owe waits on the mailbox's card, paid by mail or in a trade. It is a stranger's word, so you decide: Mark as paid, or I won't pay, which is kept as a dispute and stops nobody.
+- **The public leaderboard.** Leaderboard, Public: this week's points, kills, assists and deaths of everyone on the board, ranked, and reset with the game's weekly reset. Every number is the player's own word, and a row that could not be true is hidden for the rest of the week.
+- **Hide.** Hide someone from their public order's or leaderboard card and nothing they send reaches you. Settings, Public lists the players you hid, with Unhide.
+- **A public target near.** A warning when the target of a public order is in sight, with your kill order sound. Off until you turn it on, on the Public page.
+- **Who sees what.** While the board is on, each page says who sees it, after its title: GUILD ONLY, PUBLIC or ONLY YOU. Kill orders' Mine lists your public orders under your guild's, each marked PUBLIC.
+- **Ten seconds' grace.** Lying dead and writing your killer into the Death Note no longer blows the horn in your ear. For the first ten seconds after you put someone in your Death Note or on a kill order, there is no warning about them. The eye over their nameplate comes at once.
+
 ## 1.15.0
 
 - **Leaderboard and News are one tab.** The Leaderboard tab, second in the row, has This week, All time and News across the top. News still has Only mine. By dakristia.
