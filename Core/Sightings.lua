@@ -375,6 +375,29 @@ local function TrackedNear(key, e, s)
     GK.Warn(("Death Note: %s is near!"):format(GK.Show(key)), true, nil, key, key)
 end
 
+-- The target of an open public kill order in sight (rule 7.5; the design's "A near warning for one comes only to a
+-- player who turned it on, only while the target is in sight, and its sound at most once in ten minutes for each
+-- target, as today"): its own row on Settings' Public page, off to begin with, with the guild's sound and its ten
+-- minutes (Notice.lua, NEAR_SOUND_GAP). Never told to the guild and never a pin: a stranger's order is a row and
+-- this warning, nothing more (the design's "Nothing pops up"). An order whose poster we hid says nothing. publicAt
+-- holds only players with an open public order on them: at most the board's 60.
+local publicAt = {}           -- [key] = GetTime() of the last "Public kill order: ... is near"
+local function PublicNear(key)
+    if GK.WarnStyle("alertPublicNear") == "off" or not (GK.PublicActive and GK.PublicActive()) then return end
+    local open = false
+    for _, o in ipairs(GK.PublicOrdersOn and GK.PublicOrdersOn(key) or {}) do
+        if not (GK.PublicHidden and GK.PublicHidden(o.poster)) then
+            open = true
+            break
+        end
+    end
+    if not open then return end
+    local now = GetTime()
+    if publicAt[key] and now - publicAt[key] < ALERT_GAP then return end
+    publicAt[key] = now
+    GK.WarnAs("alertPublicNear", ("Public kill order: %s is near!"):format(GK.Show(key)), true, nil, key, key)
+end
+
 -- One who leads over you in sight warned you until you stood even, from 2026-11-20 until 2026-11-22: "leads over
 -- me kanskje ikke ha alert? men heller en sånn notification om du dreper noen du har grudge mot" (the owner).
 -- The kill is told instead (Kills.lua, GK_GRUDGE); a warning near is Track's.
@@ -597,6 +620,8 @@ function GK.See(unit)
     elseif tracked then
         TrackedNear(trackedKey, tracked, s)
     end
+    -- a public order's, where neither the guild's order nor the Death Note is about them: those speak for them
+    if not (order or tracked) then PublicNear(key) end
 end
 
 -- One in your Death Note with you as their target (Settings, Warnings): "skal vi prøve å legge til warning om fiender

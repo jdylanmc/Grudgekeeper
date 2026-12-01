@@ -277,7 +277,8 @@ end
 --- The players Hide put off the public board (rule 5.5; the design's "Hidden players: the list Hide this player
 --- fills, with Unhide"), a page of them at a time, the one hidden last first. Shown with the board off too: they stay
 --- hidden, and Unhide is how they come back.
-local HIDDEN_SHOWN, HIDDEN_TOP, HIDDEN_LINE, HIDDEN_FOOT = 6, 46, 26, 30
+-- Five a page: with the warning above them the page is full (tests/run.lua sums it).
+local HIDDEN_SHOWN, HIDDEN_TOP, HIDDEN_LINE, HIDDEN_FOOT = 5, 46, 26, 30
 local function HiddenRow()
     return { kind = "hidden", label = "Hidden players", shown = HIDDEN_SHOWN,
         height = HIDDEN_TOP + HIDDEN_SHOWN * HIDDEN_LINE + HIDDEN_FOOT,
@@ -322,6 +323,18 @@ local function WarnRow(setting, label, sound, help, tag)
     if sound then parts[#parts + 1] = Drop(404, 158, sound) end
     return { kind = "line", label = label, help = help, tag = tag, stripe = true, height = help and 56 or 44,
         parts = parts }
+end
+
+--- The public board's own target near (rule 7.5: "the public row goes on the Public page, off by default"), with the
+--- guild row's sound (the design's "using the same sound"). Locked, grey and Off while the board is off.
+local function PublicNearRow()
+    local row = WarnRow("alertPublicNear", "A public kill order target is near", nil,
+        "The sound of A kill order target is near, at most once in ten minutes for each.")
+    row.parts[1].x = 330                 -- no sound column here, and the label is longer than Warnings' longest
+    local cell = row.parts[1].cell
+    function cell.enabled() return GK.db.publicBoard == true end
+    cell.lockedWords = "Off"
+    return row
 end
 
 -- How tall each kind of row is on the page, which holds PAGE_ROOM under its heading (the window, below):
@@ -468,8 +481,9 @@ function GK.SettingsChapters()
                 "When someone kills you 3 times in half an hour, or 3 of the guild in two hours.")),
           } },
         -- Everything public on a page of its own, beside Sharing: "er vel greit med en 'public' tab elns i options" (the
-        -- owner, 2026-11-30). One switch, off, for the whole board (rule 1.1, docs/public-board-rules.md). Its warning
-        -- and seal rows come with the warning and the seal; a row that does nothing yet is not shown.
+        -- owner, 2026-11-30). One switch, off, for the whole board (rule 1.1, docs/public-board-rules.md), its target near
+        -- (rule 7.5) and who you hid (rule 5.5). The seal's row comes with the seal; a row that does nothing yet is not
+        -- shown.
         { group = "GENERAL", name = "Public", title = "Public board",
           intro = "Kill orders and a weekly leaderboard with players on your side outside the guild.",
           rows = {
@@ -482,6 +496,7 @@ function GK.SettingsChapters()
                   GK.Changed()
               end }),
             Fact("Status", BoardSays),
+            PublicNearRow(),
             HiddenRow(),
             Ruled(),
             Note("What goes out, under your name: your public orders, the gold you put on others', your claims and "

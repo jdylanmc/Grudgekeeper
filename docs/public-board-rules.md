@@ -116,6 +116,8 @@ to this file.
 7.4 While the switch is on, every page's title says who sees it: GUILD ONLY, PUBLIC, or ONLY YOU (the Death Note). Mine
     tags its public rows. **Picked**
 7.5 The near warning: the guild's row stays on Warnings, and the public row goes on the Public page, off by default.
+    It has the guild row's sound, at most once in ten minutes for each target, and says nothing for an order whose
+    poster you hid, or for a target the guild's order or your Death Note already warns about.
     (10) **Draft**
 
 ## 8. The channel, and sending

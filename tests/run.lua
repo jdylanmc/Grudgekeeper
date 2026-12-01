@@ -6411,6 +6411,25 @@ test("settings: the Public page lists the hidden players with Unhide, and a sear
     assert(hit and hit.chapter == at[1] and hit.row == at[2], "a search finds the row")
 end)
 
+-- Its target near (rule 7.5): on the Public page, off to begin with, locked while the board is off.
+test("settings: the Public page's target near is off to begin with and locked while the board is off", function()
+    local GK, chapters = bootSettings()
+    local row
+    for _, ch in ipairs(chapters) do
+        for _, r in ipairs(ch.rows) do
+            if ch.name == "Public" and r.label == "A public kill order target is near" then row = r end
+        end
+    end
+    assert(row, "no target near on the Public page")
+    local cell = row.parts[1].cell
+    eq(cell.get(), "off", "off to begin with")
+    eq(cell.enabled(), false, "the board off: locked")
+    GK.db.publicBoard = true
+    eq(cell.enabled(), true, "the board on: it can be set")
+    cell.set("chat")
+    eq(GK.WarnStyle("alertPublicNear"), "chat")
+end)
+
 controlled("public: a sender over 10 a minute is not heard again this session", function()
     local GK = boardOn()
     local heard = 0
