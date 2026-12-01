@@ -917,6 +917,22 @@ local function NewsItems(limit)
         .. "show up here."
 end
 
+-- The News's view: "guild", every line, or "mine", the lines you are in. Two links at the top as on Kill orders,
+-- in place of the Only mine box: "i news, endre så "only mine" isteden er en tab som vi har på kill orders, så blir
+-- det ikke så tomt i toppen heller" (the owner, 2026-12-01).
+local newsView = "guild"
+
+--- The News as its view stands: Mine keeps the lines you are in (a line's own: yours, or a kill you helped with).
+local function NewsPageItems()
+    local items, empty = NewsItems()
+    if newsView ~= "mine" then return items, empty end
+    local mine = {}
+    for _, it in ipairs(items) do
+        if it.own then mine[#mine + 1] = it end
+    end
+    return mine, "Nothing of yours yet. Your kills, deaths and kill orders show up here."
+end
+
 --- The latest n lines of the guild's news, worded as the News page words them, the newest first.
 function GK.LatestNews(n)
     return (NewsItems(n))
@@ -1164,11 +1180,18 @@ GK.LedgerPages = {
           return { key = "me", select = { kind = "record", key = LIB.Me() } }
       end },
     -- The News, a tab of its own again after three days as a view of the Leaderboard (#16): "jeg tror jeg vil ha News tab
-    -- tilbake" (the owner, 2026-12-01). What happened in the guild, the latest first, with Only mine; the kill orders got
-    -- stay under Kill orders' Done, where #16 put them.
+    -- tilbake" (the owner, 2026-12-01). What happened in the guild, the latest first; the kill orders got stay under
+    -- Kill orders' Done, where #16 put them. Guild and Mine at the top the same day, in place of Only mine (newsView).
     { name = "News", sortable = true, max = LIST_MAX, icon = ICONS .. "INV_Scroll_03",
-      tag = function() return "GUILD ONLY" end,      -- PageTag
-      items = function() return NewsItems() end,
+      tag = function() return "GUILD ONLY" end,      -- PageTag: Mine's lines go to the guild too
+      onlyMine = function() return false end,               -- Mine is a view of its own
+      setView = function(view) newsView = view == "mine" and "mine" or "guild" end,
+      getView = function() return newsView end,
+      items = NewsPageItems,
+      links = function()
+          return { { text = "Guild", on = newsView ~= "mine", click = function() newsView = "guild" end },
+                   { text = "Mine", on = newsView == "mine", click = function() newsView = "mine" end } }
+      end,
       headings = { { "What happened", 48 } } },
     -- your own page: your card on the right, opened by itself (your row is the first). A step apart with Karma since
     -- 2026-12-01 ("flytt tab You bort ved Karma", the owner), where it was the last of the enemy's side. Past the first
@@ -3873,6 +3896,7 @@ function GK.OpenLedgerView(name, view)
         else guildView = (view == "all" or view == "public") and view or "week" end
     end
     if name == "Kill orders" then ordersPage.view = (view == "mine" or view == "done") and view or "guild" end
+    if name == "News" then newsView = view == "mine" and "mine" or "guild" end
     GK.OpenLedgerPage(name)
 end
 

@@ -459,6 +459,7 @@ local PATCH_NOTES = {
         { "Changed", {
             { "You", "The You tab sits at the right end now, beside Karma." },
             { "Kill orders", "Now Guild, Mine and Done. Done shows the orders your guild finished this past week." },
+            { "News", "Guild and Mine at the top, like Kill orders, instead of the Only mine box." },
             { "Karma", "Shame and Kudos share one tab, called Karma." },
             { "Post a kill order", "Orders already open come first, so you add gold instead of posting twice. A new order needs the full name." },
             { "Targeting warning", "Marked BETA: it relies on enemy nameplates and is still being tested." },

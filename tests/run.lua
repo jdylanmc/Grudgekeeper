@@ -2854,7 +2854,7 @@ test("ledger: Leaderboard is the second tab with This week and All time; the New
     eq(guild.linksTail(), "", "resets in: the week's alone")
     local news = page(GK, "News")
     eq(news.headings[1][1], "What happened")
-    eq(news.links, nil, "one list: the kill orders got are Kill orders' Done")
+    eq(linkTexts(news), "Guild*|Mine", "Guild and Mine: the kill orders got are Kill orders' Done")
 end)
 
 test("ledger: the Leaderboard keeps you past the top 25, and the News stops at 25", function()
@@ -2873,6 +2873,39 @@ test("ledger: the Leaderboard keeps you past the top 25, and the News stops at 2
     local news, all = GK.SortItems((newsPage.items()), newsPage)
     eq(#news, 25)
     eq(all, 30)
+end)
+
+-- Guild and Mine at the top of the News in place of Only mine (the owner, 2026-12-01: "i news, endre så "only mine"
+-- isteden er en tab som vi har på kill orders"). Fails without it: the News had no links, and Only mine showed on it.
+test("ledger: the News is Guild and Mine, Mine your lines alone, and Only mine is gone from it", function()
+    local GK = bootLedger()
+    local news = page(GK, "News")
+    local feed = GK.Store().feed
+    feed[1] = { t = time() - 10, who = KARI, kind = "D", n = "Foe One", c = "ROGUE" }
+    feed[2] = { t = time() - 20, who = ME, kind = "K", n = "Foe Two", c = "MAGE", p = 2 }
+    feed[3] = { t = time() - 30, who = EDVARD, kind = "K", n = "Foe Three", c = "MAGE", p = 1 }
+    eq(linkTexts(news), "Guild*|Mine")
+    eq(news.onlyMine(), false, "no Only mine on the News")
+    eq(#news.items(), 3, "Guild: every line")
+    news.links()[2].click()
+    eq(linkTexts(news), "Guild|Mine*")
+    local mine = news.items()
+    eq(#mine, 1, "Mine: yours alone")
+    eq(mine[1].own, true)
+    news.links()[1].click()
+    GK.db.mineOnly = true                                   -- ticked on another page: nothing here
+    eq(#GK.SortItems((news.items()), news), 3, "Only mine ticked elsewhere hides nothing on Guild")
+    GK.db.mineOnly = false
+    -- what opens the News from outside lands on Guild; asked for Mine, on Mine
+    news.links()[2].click()
+    GK.OpenLedgerView("News")
+    eq(linkTexts(news), "Guild*|Mine", "opened from outside: Guild")
+    GK.OpenLedgerView("News", "mine")
+    eq(linkTexts(news), "Guild|Mine*")
+    table.remove(feed, 2)
+    local none, why = news.items()
+    eq(#none, 0, "Mine with none of yours")
+    eq(why, "Nothing of yours yet. Your kills, deaths and kill orders show up here.")
 end)
 
 -- fails without #16: the links were All*|Bounties|Mine
