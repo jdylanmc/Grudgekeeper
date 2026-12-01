@@ -2821,6 +2821,18 @@ test("kill time: out of range, in the future, or before the order was posted is 
     eq(kariSaysGot(GK, now - 10 * 86400).killedAt, now - 4 * 86400, "never before the order was posted")
 end)
 
+test("kill time: a poster whose clock runs ahead never makes it later than when we heard", function()
+    local GK = bootOrders()
+    local now = time()
+    local o = kariSaysGot(GK, nil)                       -- heard closed, no kill time
+    o.doneAt = now - 3600                                -- an hour ago
+    -- Kari's C again, her clock two hours ahead: posted "in the future", so o.t is read as our now
+    GK.ReceiveForTest("Grudgekeeper", msg("C", 1, 101, "Aaa-Realm", "ROGUE", "Orc", 35, "", 2000, now + 7200,
+        now + 86400, "d", EDVARD, "", "", "", "", now - 7200), "GUILD", KARI)
+    eq(o.t, now, "the posted time is held to our now")
+    eq(o.killedAt, now - 3600, "the kill time stops at when we heard, not at the posted time")
+end)
+
 test("kill time: none on an open or withdrawn order", function()
     local GK = bootOrders()
     local now = time()

@@ -930,7 +930,8 @@ end
 local function ReadKilled(v, o)
     local t = Int(v, 1, 2 ^ 31)
     if not t or not (o.state == "d" or o.state == "p") or not o.doneBy then return nil end
-    return math.max(math.min(t, o.doneAt or time()), o.t or 0)
+    -- When we heard is the last word: a poster whose clock runs ahead can lift o.t past it.
+    return math.min(math.max(t, o.t or 0), o.doneAt or time())
 end
 
 --- When an order's target was got, for the Done views: the kill's own time where anyone told us, else when we heard.
