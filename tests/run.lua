@@ -2947,6 +2947,20 @@ local function page(GK, name)
     end
 end
 
+-- fails without the kill's time in the Done views: they said the time we heard ("just now"), not when it was got
+test("kill time: Done and the empty page say the kill's age, not when we heard", function()
+    local GK = bootLedger()
+    GK.Ago = function(t) return ("%d d ago"):format(math.floor((time() - t) / 86400 + 0.5)) end
+    local now = time()
+    local o = kariSaysGot(GK, now - 3 * 86400)
+    eq(o.doneAt, now, "heard just now")
+    local orders = page(GK, "Kill orders")
+    orders.setView("done")
+    eq(orders.items()[1].sub, "Edvard got them - 3 d ago", "Done row: the kill's age")
+    orders.setView("guild")
+    eq(select(2, orders.items()), "No open kill orders. The last one, on Aaa, was got by Edvard 3 d ago.")
+end)
+
 local function linkTexts(def)
     local out = {}
     for i, l in ipairs(def.links()) do out[i] = l.text .. (l.on and "*" or "") end

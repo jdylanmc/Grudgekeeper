@@ -323,7 +323,7 @@ local function OrderRow(o, me)
     else
         it.faded, it.right, it.rightColour = true, STATE_WORD[o.state] or "", BLOOD
         it.sub = (o.doneBy and ("by " .. (o.doneBy == me and "you" or GK.Show(o.doneBy)) .. " - ") or "")
-            .. GK.Ago(o.paidAt or o.doneAt)
+            .. GK.Ago(o.paidAt or GK.KilledAt(o))
     end
     return it
 end
@@ -394,7 +394,7 @@ local function DoneItems()
         local mine = LIB.IsMyStoredName(o.doneBy)
         local bits = { (mine and "you" or GK.Show(o.doneBy)) .. " got them" }
         if o.doneZone and o.doneZone ~= "" then bits[#bits + 1] = o.doneZone end
-        bits[#bits + 1] = GK.Ago(o.doneAt)
+        bits[#bits + 1] = GK.Ago(GK.KilledAt(o))
         local pot = GK.Pot(o)
         items[#items + 1] = { key = "d:" .. o.key, name = GK.Show(o.n), class = o.c, face = { key = o.n, c = o.c },
             desc = Short(o.l, o.c, o.r), sub = table.concat(bits, " - "), right = pot > 0 and GK.Coins(pot) or "",
@@ -433,7 +433,7 @@ local function OrderItems()
     local function Said(o)
         if (o.state == "d" or o.state == "p") and o.doneBy and o.doneAt then
             local who = LIB.IsMyStoredName(o.doneBy) and "you" or GK.Show(o.doneBy)
-            return ("on %s, was got by %s %s."):format(GK.Show(o.n), who, GK.Ago(o.doneAt))
+            return ("on %s, was got by %s %s."):format(GK.Show(o.n), who, GK.Ago(GK.KilledAt(o)))
         end
         return ("on %s, was posted %s."):format(GK.Show(o.n), GK.Ago(o.t))
     end
@@ -1275,7 +1275,7 @@ local function DetailCard(spec)
     if o and o.state ~= "o" then
         local word = STATE_WORD[o.state] or "CLOSED"
         local rows = { { "Closed", ("%s%s, %s"):format(word:sub(1, 1) .. word:sub(2):lower(),
-            o.doneBy and (" by " .. GK.WhoGotThem(o.doneBy, o.helpers)) or "", GK.Ago(o.paidAt or o.doneAt)) } }
+            o.doneBy and (" by " .. GK.WhoGotThem(o.doneBy, o.helpers)) or "", GK.Ago(o.paidAt or GK.KilledAt(o))) } }
         -- where they were got, the bounty it carried, who posted it and why: what a guildie who was not
         -- there asks, from the news line of it ("når man trykker på den linjen i news så burde det være mer
         -- info om hvem som la ut kill order, for hvor mye og slikt", the owner, 2026-11-16)
@@ -1312,7 +1312,7 @@ local function DetailCard(spec)
         -- score and History are a click away on any other page of theirs.
         if spec.done and (o.state == "d" or o.state == "p") and o.doneBy then
             local rich = d.rich
-            local ago = AgoShort(o.doneAt)
+            local ago = AgoShort(GK.KilledAt(o))
             rich.kicker = "Done - " .. ago:gsub("^(%d+)(%a)", "%1 %2")              -- "DONE - 2 H AGO"
             rich.sub = "Got by " .. (LIB.IsMyStoredName(o.doneBy) and "you" or GK.Show(o.doneBy))
             if o.doneZone and o.doneZone ~= "" then
