@@ -431,8 +431,10 @@ local PATCH_NOTES = {
     ["1.15.0"] = { "30 November 2026",
     -- first, in its frame: "thanks kan stå øverst!", in the version that ships first: "putt takken i .15 kanskje"; what
     -- he did, not how many have it: "takketeksten trenger ikke nevne hvor mange vi har ... det at han har hjulpet addonen
-    -- å vokse og gitt feedback og hypet opp" (the owner, 2026-12-01)
-    thanks = { "Thank you, snupy", "You showed Grudgekeeper off from early on, got people excited about it and helped it grow, and your feedback has made it better. (twitch.tv/snupy)" },
+    -- å vokse og gitt feedback og hypet opp" (the owner, 2026-12-01). Twitch by name and no link in the game: Blizzard's
+    -- add-on policy has no advertising in an add-on ("vi kan ta ut lenken, men kan si 'thank you twitch Snupy'", the
+    -- owner); the changelog, a web page, keeps the link.
+    thanks = { "Thank you, Snupy", "You showed Grudgekeeper off on Twitch from early on, got people excited about it and helped it grow, and your feedback has made it better." },
     {
         { "New", {
             { "Pay what you owe", "Owe a bounty for three days after the kill? You can't post new kill orders until it's paid.",
