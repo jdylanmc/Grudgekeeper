@@ -6898,7 +6898,21 @@ controlled("public orders: a poster's record - paid of claimed this past week, a
     local said
     for _, l in ipairs(card.lines) do if l:find("^Paid out:") then said = l end end
     eq(said, "Paid out: 1 of 2 claims this past week")
+    -- drawn as the guild's poster (2026-12-01, "litt kjedelig design"): three tiles, the order's facts, and the pot
+    local rich = card.rich
+    eq(rich and rich.kicker, "Public order")
+    eq(rich.tiles[1][2], "Bounty")
+    eq(rich.tiles[2][2], "Runs out")
+    eq(rich.tiles[3][1], "1/2", "the poster's record in a tile")
+    eq(rich.sections[1].head, "The order")
+    eq(rich.sections[1].rows[1][1], "Posted by")
+    eq(rich.sections[2], nil, "no pot section with the poster's gold alone")
+    W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 3, 50000, 40))
+    rich = GK.PublicCard(KARI, 3).rich
+    eq(rich.sections[2] and rich.sections[2].head, "The pot", "a pledge: the pot gets its section")
+    eq(#rich.sections[2].rows, 2, "the poster's reward and Edvard's pledge")
 end, {
+    { "the poster", "    d.rich = RichOrder(o, mine, d, facts)", "", "UI/PublicBoard.lua" },
     { "paid", '            if o.state == "p" then', '            if false then', PO },
     { "a day", "            elseif o.state == \"c\" and now - (o.closedAt or now) >= PAID_AFTER then",
       "            elseif o.state == \"c\" then", PO },

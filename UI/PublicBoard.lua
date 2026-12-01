@@ -117,6 +117,67 @@ end
 -- ---------------------------------------------------------------------------
 -- The card
 -- ---------------------------------------------------------------------------
+--- A short "39h", "25m" for a tile: how long until, or since, a time.
+local function Span(s)
+    s = math.max(0, s)
+    if s < 3600 then return ("%dm"):format(math.max(1, math.floor(s / 60))) end
+    if s < 2 * GK.DAY then return ("%dh"):format(math.floor(s / 3600)) end
+    return ("%dd"):format(math.floor(s / GK.DAY))
+end
+
+--- A public order as the guild's kill order is drawn on the ledger's page (Profile.lua, GK.PosterCard's rich): the
+--- kicker, three numbers in tiles, then the order and the pot in sections of their own. The plain card (lines) said it
+--- in rows of label and value, and read flat beside the guild's poster: "litt kjedelig design foreløpig" (the owner,
+--- 2026-12-01). The tiles: the bounty; how long it runs, or since its claim; and on someone else's order how its
+--- poster has paid out this past week (rule 4.7), on ours how many backed it.
+local function RichOrder(o, mine, d, facts)
+    local now, me = time(), Me()
+    local pot, n = GK.PublicPot(o), Backers(o)
+    local givers = n + ((o.reward or 0) > 0 and 1 or 0)
+    local claimed = o.state == "c" or o.state == "p"
+    local rich = { head = d.name, info = d.info, seal = "mark", tiles = {}, sections = {} }
+    rich.kicker = mine and "Your public order" or "Public order"
+    if claimed then
+        rich.kicker = o.state == "p" and "Paid" or "Claimed"
+        rich.sub = "Got by " .. (o.hunter == me and "you" or GK.Show(o.hunter or "?"))
+    elseif o.state == "x" then
+        rich.kicker = "Withdrawn"
+    elseif o.state == "e" then
+        rich.kicker = "Ran out"
+    end
+    rich.tiles[1] = { pot > 0 and GK.Coins(pot) or "None", "Bounty",
+        givers > 0 and ("from %d player%s"):format(givers, givers == 1 and "" or "s") or "no gold on it" }
+    if claimed then
+        rich.tiles[2] = { Span(now - (o.claim and o.claim.t or o.closedAt or now)), "Claimed", "ago" }
+    elseif o.state == "o" then
+        rich.tiles[2] = { Span((o.expires or now) - now), "Runs out", "left" }
+    else
+        rich.tiles[2] = { "-", "Runs out", "closed" }
+    end
+    if mine then
+        rich.tiles[3] = { tostring(n), n == 1 and "Backer" or "Backers", "put gold on it" }
+    else
+        local paid, all = 0, 0
+        if GK.PublicPosterRecord then paid, all = GK.PublicPosterRecord(o.poster) end
+        rich.tiles[3] = all > 0 and { ("%d/%d"):format(paid, all), "Paid out", "this past week" }
+            or { "-", "Paid out", "no claims yet" }
+    end
+    -- the order: the plain card's own facts (GK.PublicCard), without what the tiles and the pot say
+    rich.sections[1] = { head = "The order", kind = "facts", rows = facts }
+    -- the pot: the poster's reward, then each pledge, the most first
+    local rows = {}
+    if (o.reward or 0) > 0 then rows[1] = { GK.Coins(o.reward), mine and "You" or GK.Show(o.poster), "posted it" } end
+    local pledges = {}
+    for who, p in pairs(o.pot or {}) do pledges[#pledges + 1] = { who = who, c = p.c or 0 } end
+    table.sort(pledges, function(a, b)
+        if a.c ~= b.c then return a.c > b.c end
+        return a.who < b.who
+    end)
+    for _, p in ipairs(pledges) do rows[#rows + 1] = { GK.Coins(p.c), p.who == me and "You" or GK.Show(p.who) } end
+    if #rows > 1 then rich.sections[2] = { head = "The pot", kind = "facts", rows = rows } end
+    return rich
+end
+
 --- A public order's card: whose it is, why, the pot and who is in it, how long it runs, and a claim. Buttons: on yours,
 --- Withdraw before a claim; on someone else's, your pledge and Hide. nil when the order is gone.
 function GK.PublicCard(poster, id)
@@ -128,58 +189,65 @@ function GK.PublicCard(poster, id)
         title = mine and "YOUR ORDER - PUBLIC" or "WANTED - PUBLIC",
         name = GK.Show(o.n), info = GK.Describe(o.l, o.c, o.rf and (RACE[o.rf] or o.rf) or nil) }
     local lines = d.lines
+    -- each fact a plain line ("Label: value", or a sentence), and those of the order itself a row of the rich card's
+    -- "The order" too (RichOrder): the bounty, the pot, how long and the poster's record are its tiles and pot there
+    local facts = {}
+    local function Say(label, value, ownRow)
+        lines[#lines + 1] = label and (label .. ": " .. value) or value
+        if ownRow ~= false then facts[#facts + 1] = { label, value } end
+    end
     if mine then
-        lines[#lines + 1] = "Posted by: you"
+        Say("Posted by", "you")
     else
-        lines[#lines + 1] = ("Posted by: %s%s"):format(GK.Show(o.poster),
-            LIB.KnownGuildie(o.poster) and "" or ", not in your guild")
+        Say("Posted by", GK.Show(o.poster) .. (LIB.KnownGuildie(o.poster) and "" or ", not in your guild"))
         -- how they have paid out lately, as this client heard it (rule 4.7)
         local paid, claimed = 0, 0
         if GK.PublicPosterRecord then paid, claimed = GK.PublicPosterRecord(o.poster) end
-        lines[#lines + 1] = claimed > 0 and ("Paid out: %d of %d claims this past week"):format(paid, claimed)
-            or "Paid out: no claims this past week"
+        Say("Paid out", claimed > 0 and ("%d of %d claims this past week"):format(paid, claimed)
+            or "no claims this past week", false)
     end
-    if o.why and WHY[o.why] then lines[#lines + 1] = "Why: " .. WHY[o.why] end
+    if o.why and WHY[o.why] then Say("Why", WHY[o.why]) end
     local pot, n = GK.PublicPot(o), Backers(o)
     local givers = n + ((o.reward or 0) > 0 and 1 or 0)
-    lines[#lines + 1] = ("Bounty: %s%s"):format(pot > 0 and GK.MoneyText(pot) or "none",
-        n > 0 and (" from %d %s"):format(givers, givers == 1 and "player" or "players") or "")
+    Say("Bounty", (pot > 0 and GK.MoneyText(pot) or "none")
+        .. (n > 0 and (" from %d %s"):format(givers, givers == 1 and "player" or "players") or ""), false)
     for who, p in pairs(o.pot or {}) do
-        if who ~= me then lines[#lines + 1] = ("Pledge: %s, %s"):format(GK.Show(who), GK.MoneyText(p.c or 0)) end
+        if who ~= me then Say("Pledge", ("%s, %s"):format(GK.Show(who), GK.MoneyText(p.c or 0)), false) end
     end
     local yours = o.pot and o.pot[me]
-    if yours then lines[#lines + 1] = "Your pledge: " .. GK.MoneyText(yours.c or 0) end
+    if yours then Say("Your pledge", GK.MoneyText(yours.c or 0), false) end
     if o.state == "o" then
-        lines[#lines + 1] = "Runs out: " .. Left(o)
+        Say("Runs out", Left(o), false)
     elseif o.state == "c" or o.state == "p" then
         -- a claim is someone's word (rule 3.2); whether it is worth gold each payer decides (rule 4.1)
         local who = o.hunter == me and "You" or GK.Show(o.hunter or "?")
-        lines[#lines + 1] = ("Claim: %s %s, %s"):format(who, o.hunter == me and "got them" or "says they got them",
-            GK.Ago(o.claim and o.claim.t or o.closedAt))
+        Say("Claim", ("%s %s, %s"):format(who, o.hunter == me and "got them" or "says they got them",
+            GK.Ago(o.claim and o.claim.t or o.closedAt)))
         if o.claim and o.claim.heard == false then
-            lines[#lines + 1] = "Their claim was not heard here: the poster's order names them."
+            Say(nil, "Their claim was not heard here: the poster's order names them.")
         end
     end
     -- what we owe on the claim, and our answer to it (rules 4.1-4.5)
     local d0 = o.owed
     if d0 then
         if d0.paid then
-            lines[#lines + 1] = ("You paid: %s to %s"):format(GK.MoneyText(d0.share), GK.Show(d0.to))
+            Say("You paid", ("%s to %s"):format(GK.MoneyText(d0.share), GK.Show(d0.to)))
         elseif d0.refused then
-            lines[#lines + 1] = "You said you won't pay: kept here as a dispute, never sent."
+            Say(nil, "You said you won't pay: kept here as a dispute, never sent.")
         else
-            lines[#lines + 1] = ("You owe: %s to %s, if you believe them. Mail or trade it and it is marked paid.")
-                :format(GK.MoneyText(d0.share), GK.Show(d0.to))
+            Say("You owe", ("%s to %s, if you believe them. Mail or trade it and it is marked paid.")
+                :format(GK.MoneyText(d0.share), GK.Show(d0.to)))
         end
     end
     if o.state == "x" and o.lostTo then
         -- ours went up just after theirs, and one player has one order (rule 2.6)
-        lines[#lines + 1] = ("Withdrawn: %s posted one on them first"):format(GK.Show(o.lostTo))
+        Say("Withdrawn", ("%s posted one on them first"):format(GK.Show(o.lostTo)))
     elseif o.state == "x" then
-        lines[#lines + 1] = "Withdrawn"
+        Say(nil, "Withdrawn", false)
     elseif o.state == "e" then
-        lines[#lines + 1] = "Ran out"
+        Say(nil, "Ran out", false)
     end
+    d.rich = RichOrder(o, mine, d, facts)
     if d0 and not d0.paid and not d0.refused then
         d.buttons[1] = { "Mark as paid", function() GK.PublicPaid(o) end }
         d.buttons[2] = { "I won't pay", function() GK.PublicRefuse(o) end }
@@ -265,6 +333,22 @@ function GK.PublicScoreCard(who)
     if r.t then lines[#lines + 1] = "Said: " .. GK.Ago(r.t) end
     -- rule 6.2: for fun; what is checked is only whether it could be true (rule 6.4, PublicScores.lua)
     lines[#lines + 1] = "For fun: every number here is their own word."
+    -- drawn as a guildie's record is on the ledger (Profile.lua): their place over the name, three numbers in tiles,
+    -- the rest under them ("litt kjedelig design", the owner, 2026-12-01)
+    local rank
+    for i, row in ipairs(GK.PublicScores and GK.PublicScores() or {}) do
+        if row.who == who then
+            rank = i
+            break
+        end
+    end
+    local said = { { "Assists", tostring(r.a) } }
+    if r.t then said[#said + 1] = { "Said", GK.Ago(r.t) } end
+    said[#said + 1] = { nil, "For fun: every number here is their own word." }
+    d.rich = { head = d.name, info = d.info, kicker = rank and ("#%d this week - public"):format(rank) or "Public",
+        tiles = { { tostring(r.p), "Points", "this week" }, { tostring(r.k), "Kills", "this week" },
+            { tostring(r.d), "Deaths", "this week" } },
+        sections = { { head = "This week", kind = "facts", rows = said } } }
     d.buttons[1] = { "Hide " .. FirstName(who), function() GK.PublicHide(who) end }
     return d
 end
