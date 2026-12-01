@@ -269,7 +269,7 @@ end
 
 --- A message on the board's channel, as the client hands it over (CHAT_MSG_ADDON).
 function M.hearBoard(sender, text)
-    M.LIB.fire("CHAT_MSG_ADDON", "GKBoard", text, "CHANNEL", sender, "", 0, 5, "GKBounty", 0)
+    M.LIB.fire("CHAT_MSG_ADDON", "GKBoardB", text, "CHANNEL", sender, "", 0, 5, "GKBounty", 0)
 end
 
 --- What was sent so far, and forget it.

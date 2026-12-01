@@ -490,7 +490,9 @@ function GK.SettingsChapters()
           intro = "Kill orders and a weekly leaderboard with players on your side outside the guild.",
           rows = {
             Shared({ kind = "check", key = "publicBoard", label = "Public board",
-              help = "Share kill orders and your weekly score with players outside your guild.",
+              -- the beta said where it is switched on, in a line and no popup (Daniel's beta proposal on #13, point 1;
+              -- the owner: "Ja, begge", 2026-12-01)
+              help = "Share kill orders and your weekly score with players outside your guild. In beta: the rules start strict and may change.",
               get = function() return GK.db.publicBoard == true end,
               set = function(on)
                   if GK.SetPublicBoard then GK.SetPublicBoard(on) else GK.db.publicBoard = on or nil end

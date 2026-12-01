@@ -156,7 +156,8 @@ to this file.
 
 ## 8. The channel, and sending
 
-8.1 A custom channel per side, GKBounty (spares: GKBounty2, GKBounty3), with the prefix GKBoard. The game's own
+8.1 A custom channel per side, GKBounty (spares: GKBounty2, GKBounty3), with the prefix GKBoardB, the beta's own
+    (GKBoard until 2026-12-01, never released): the finished board can start clean on a prefix of its own. The game's own
     channels carry no addon messages (check (f), 2026-11-30).
 8.2 If the channel gets locked, the client moves to the next name and says so once on the Public tab. We never set a
     password.

@@ -19,7 +19,11 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")
 
-local PREFIX = "GKBoard"        -- GKPublic is the fork Grudgekeeper Public's (#19, 2026-11-30)
+-- GKPublic is the fork Grudgekeeper Public's (#19, 2026-11-30). The beta's own, B on the end, so the finished board can
+-- start clean on a prefix of its own and drop the beta's format, which the wire rules would otherwise hold for good
+-- (Daniel's beta proposal on #13, point 4; the owner: "Ja, begge", 2026-12-01). It was GKBoard until then, never released.
+local PREFIX = "GKBoardB"
+GK.PUBLIC_PREFIX = PREFIX               -- for the dev tools (Debug.lua) and tests/smoke_grudgekeeper.py
 local CHANNELS = { "GKBounty", "GKBounty2", "GKBounty3" }
 local JOIN_AFTER = 10           -- after login, as Campfire does
 local JOIN_CHECK = 3            -- after asking to join, are we in?

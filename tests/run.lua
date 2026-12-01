@@ -6349,7 +6349,7 @@ controlled("public: off until it is turned on; then in the channel, and out agai
     W.advance(1)                -- the client says we joined
     assert(GK.PublicSend("Z;1"), "sends once on")
     eq(#W.boardSent, 1)
-    eq(W.boardSent[1].prefix, "GKBoard")
+    eq(W.boardSent[1].prefix, "GKBoardB")
     eq(W.boardSent[1].dist, "CHANNEL")
     eq(W.boardSent[1].target, tostring(W.channels.GKBounty))
     GK.SetPublicBoard(false)
@@ -6462,7 +6462,7 @@ controlled("public: a message reaches its reader only with the right sum", funct
     -- a letter nobody reads is ignored, and someone else's prefix or another chat type never reaches us
     W.hearBoard(KARI, signed(GK, "Q", 1))
     W.LIB.fire("CHAT_MSG_ADDON", "GKPublic", signed(GK, "Z", 1, "fork"), "CHANNEL", KARI)
-    W.LIB.fire("CHAT_MSG_ADDON", "GKBoard", signed(GK, "Z", 1, "guild"), "GUILD", KARI)
+    W.LIB.fire("CHAT_MSG_ADDON", "GKBoardB", signed(GK, "Z", 1, "guild"), "GUILD", KARI)
     eq(#heard, 1)
     eq(GK.PublicStatus().stats.unknown, 1)
     -- every field comes cleaned: no link, colour or control character gets past the channel

@@ -1308,7 +1308,7 @@ do
     end
     -- what the client hands over with a board message, to learn which of its fields name the channel
     LIB.On("CHAT_MSG_ADDON", function(prefix, _, chatType, _, target, zoneChannelID, localID, name)
-        if prefix == "GKBoard" then
+        if prefix == GK.PUBLIC_PREFIX then
             rawBoard = { tostring(chatType), tostring(target), tostring(zoneChannelID), tostring(localID), tostring(name) }
         end
     end)
@@ -1440,7 +1440,7 @@ end
 -- board's orders, rows and hidden players are put back as they were - and with them whatever real ones came meanwhile.
 -- ---------------------------------------------------------------------------
 do
-    local PREFIX = "GKBoard"
+    local PREFIX = GK.PUBLIC_PREFIX or "GKBoardB"       -- the board's own (Public.lua)
     local before                      -- { orders, scores, hidden } as they were, while the made-up board is up
     -- made-up names, none of a real player's (CONTRIBUTING.md)
     local PLAYERS = { { "Tova Stormsong", 60, "WARRIOR", 180, 20, 6, 5 }, { "Arne Bakke", 58, "MAGE", 140, 16, 4, 8 },
