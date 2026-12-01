@@ -428,7 +428,7 @@ local PATCH_NOTES = {
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
     -- shorter, a point each, as the owner approved them in the preview (2026-12-01)
-    ["1.15.0"] = { "30 November 2026",
+    ["1.15.0"] = { "1 December 2026",
     -- first, in its frame: "thanks kan stå øverst!", in the version that ships first: "putt takken i .15 kanskje"; what
     -- he did, not how many have it: "takketeksten trenger ikke nevne hvor mange vi har ... det at han har hjulpet addonen
     -- å vokse og gitt feedback og hypet opp" (the owner, 2026-12-01). Twitch by name and no link in the game: Blizzard's
