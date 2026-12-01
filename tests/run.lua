@@ -6815,17 +6815,118 @@ end, {
     { "the mute", 'if no == "our side" and GK.PublicMute then GK.PublicMute(who) end', "", PO },
 })
 
-controlled("public orders: 3 open per poster, and 3 posters per target", function()
+-- One order on a player since 2026-12-01 (rule 2.6; the owner picked it of four guards, "Alle fire"): three posters
+-- could each have one until then. Fails without it: a second poster's order was kept beside the first.
+controlled("public orders: 3 open per poster, and one order on a player - the one posted first, on every client", function()
     local GK = boardOn()
     for i = 1, 4 do W.hearBoard(KARI, order(GK, { id = i, name = nameOf("Orc", i) })) end
     eq(#GK.PublicOrders(), 3, "Kari's fourth is not taken")
-    for i, who in ipairs({ EDVARD, "Peer One", "Peer Two", "Peer Three" }) do
-        W.hearBoard(who, order(GK, { id = 10 + i, name = "Hunted Orc" }))
-    end
-    eq(#GK.PublicOrdersOn("Hunted Orc"), 3, "a fourth poster backs one of the three instead")
+    local first = time() + 40 * 3600
+    W.hearBoard(EDVARD, order(GK, { id = 11, name = "Hunted Orc", expires = first }))
+    W.hearBoard("Peer One", order(GK, { id = 12, name = "Hunted Orc", expires = first + 60 }))
+    eq(#GK.PublicOrdersOn("Hunted Orc"), 1, "a second poster adds gold to the one up")
+    eq(GK.PublicOrdersOn("Hunted Orc")[1].poster, EDVARD)
+    -- one posted earlier, heard later: it takes the place of the later one, so every board ends with the same
+    W.hearBoard("Peer Two", order(GK, { id = 13, name = "Hunted Orc", expires = first - 60 }))
+    eq(#GK.PublicOrdersOn("Hunted Orc"), 1)
+    eq(GK.PublicOrdersOn("Hunted Orc")[1].poster, "Peer Two", "the one posted first")
+    -- posting where one is up: the gold goes on it
+    GK.char.foes["Hunted Orc"] = { k = 0, d = 1, hits = {}, last = time(), lastDeath = time() - 60 }
+    eq(select(2, GK.PublicCanPost({ key = "Hunted Orc", rf = "Orc", l = 52 })), "Someone has one on them: add your gold to it.")
+    -- ours, posted after one we hear later: ours is withdrawn and says who was first
+    GK.char.foes["Late Orc"] = { k = 0, d = 1, hits = {}, last = time(), lastDeath = time() - 60 }
+    local mine = assert(GK.PublicPost({ key = "Late Orc", rf = "Orc", l = 52 }, 10000, "c"))
+    W.hearBoard(EDVARD, order(GK, { id = 14, name = "Late Orc", expires = mine.expires - 120 }))
+    eq(mine.state, "x", "ours comes down")
+    eq(mine.lostTo, EDVARD)
+    eq(GK.PublicOrdersOn("Late Orc")[1].poster, EDVARD)
 end, {
     { "per poster", "    if OpenOf(s, who) >= MAX_OPEN_PER_POSTER then return end", "", PO },
-    { "per target", "    if PostersOn(s, target, who) >= MAX_POSTERS_PER_TARGET then return end", "", PO },
+    { "one per target", "        if Earlier(other.expires or 0, other.poster, expires, who) then return end", "", PO },
+    { "the first stays", "    if exp ~= exp2 then return exp < exp2 end", "    if exp ~= exp2 then return exp > exp2 end", PO },
+    { "ours withdrawn", "            other.rev, other.lostTo = other.rev + 1, who", "            other.rev = other.rev + 1", PO },
+    { "posting", '    if OpenOn(s, key, me) then return false, "Someone has one on them: add your gold to it." end', "", PO },
+})
+
+-- Never on someone more than 10 levels below the poster (rule 2.9, 2026-12-01): by the levels the order carries, and
+-- for our own by ours and theirs as we see them. Fails without it: a 60's order on a 30 was kept and could be posted.
+controlled("public orders: none on a player more than 10 levels below the poster; ?? and unknown are let through", function()
+    local GK = boardOn()
+    W.hearBoard(KARI, order(GK, { id = 1, name = nameOf("Orc", 1), l = 39, ml = 50 }))
+    eq(#GK.PublicOrdersOn(nameOf("Orc", 1)), 0, "11 below")
+    W.hearBoard(KARI, order(GK, { id = 2, name = nameOf("Orc", 2), l = 40, ml = 50 }))
+    eq(#GK.PublicOrdersOn(nameOf("Orc", 2)), 1, "10 below is fine")
+    W.hearBoard(KARI, order(GK, { id = 3, name = nameOf("Orc", 3), l = -1, ml = 50 }))
+    eq(#GK.PublicOrdersOn(nameOf("Orc", 3)), 1, "a skull is not below anyone")
+    W.hearBoard(EDVARD, order(GK, { id = 4, name = nameOf("Orc", 4), l = "", ml = 60 }))
+    eq(#GK.PublicOrdersOn(nameOf("Orc", 4)), 1, "an unknown level")
+    GK.char.foes["Low Orc"] = { k = 0, d = 1, hits = {}, last = time(), lastDeath = time() - 60 }
+    eq(select(2, GK.PublicCanPost({ key = "Low Orc", rf = "Orc", l = 45 })), "They are more than 10 levels below you.")
+    assert(GK.PublicCanPost({ key = "Low Orc", rf = "Orc", l = 50 }), "10 below us")
+end, {
+    { "heard", "    if TooFarBelow(f[16], f[9]) then return end", "", PO },
+    { "posted", "    if TooFarBelow(UnitLevel and UnitLevel(\"player\"), t.l) then", "    if false then", PO },
+    { "the gap", "and p - t > LEVEL_GAP", "and p - t > 100", PO },
+    { "a skull", "and p > 0 and t > 0 and", "and", PO },
+})
+
+--- The public board's pages (UI/PublicBoard.lua) over a booted board, with stand-ins for what other UI files give it.
+local function boardPages(GK)
+    GK.Ago = GK.Ago or function() return "3 days ago" end
+    GK.Describe = GK.Describe or function() return "" end
+    GK.MoneyText = GK.MoneyText or function(c) return tostring(c) end
+    W.loadFile("UI/PublicBoard.lua", GK)
+    return GK
+end
+
+-- A public order's card says how its poster has paid out this past week (rule 4.7, 2026-12-01), as this client heard
+-- it: a claim under a day old is not yet unpaid. Fails without it: the card had no such line.
+controlled("public orders: a poster's record - paid of claimed this past week, a fresh claim not counted", function()
+    local GK = boardPages((boardOn()))
+    eq(select(2, GK.PublicPosterRecord(KARI)), 0, "nothing heard")
+    for i = 1, 3 do W.hearBoard(KARI, order(GK, { id = i, name = nameOf("Orc", i) })) end
+    W.hearBoard(KARI, order(GK, { id = 1, rev = 2, name = nameOf("Orc", 1), state = "c", hunter = EDVARD }))
+    W.hearBoard(KARI, order(GK, { id = 2, rev = 2, name = nameOf("Orc", 2), state = "c", hunter = EDVARD }))
+    eq(select(2, GK.PublicPosterRecord(KARI)), 0, "claimed just now: not unpaid yet")
+    W.advance(GK.DAY + 60)
+    W.hearBoard(KARI, order(GK, { id = 2, rev = 3, name = nameOf("Orc", 2), state = "p", hunter = EDVARD,
+        expires = time() + 3600 }))
+    local paid, claimed = GK.PublicPosterRecord(KARI)
+    eq(paid, 1)
+    eq(claimed, 2, "one paid, one claimed a day ago and not")
+    local card = GK.PublicCard(KARI, 3)
+    local said
+    for _, l in ipairs(card.lines) do if l:find("^Paid out:") then said = l end end
+    eq(said, "Paid out: 1 of 2 claims this past week")
+end, {
+    { "paid", '            if o.state == "p" then', '            if false then', PO },
+    { "a day", "            elseif o.state == \"c\" and now - (o.closedAt or now) >= PAID_AFTER then",
+      "            elseif o.state == \"c\" then", PO },
+})
+
+-- Hide this target (rule 5.7, 2026-12-01): every order on a player, whoever posted it, off your board and its near
+-- warning, but your own; listed with the hidden players, and Unhide brings it back. Fails without it: no such hide.
+controlled("public orders: hide a target - their orders off the board but yours, listed, and back by Unhide", function()
+    local GK = boardPages((boardOn()))
+    W.hearBoard(KARI, order(GK, { id = 1, name = GANK }))
+    W.hearBoard(EDVARD, order(GK, { id = 2, name = nameOf("Orc", 2) }))
+    eq(#GK.PublicItems(), 2)
+    GK.PublicHideOrdersOn(GANK)
+    eq(#GK.PublicItems(), 1, "Kari's order on them is gone from the board")
+    eq(GK.PublicItems()[1].name, nameOf("Orc", 2))
+    local list = GK.PublicHiddenList()
+    eq(#list, 1)
+    eq(list[1].who, GANK)
+    eq(list[1].on, true, "listed as a target")
+    eq(GK.PublicHidden(KARI), false, "Kari herself is not hidden")
+    GK.PublicHideOrdersOn(GANK, false)
+    eq(#GK.PublicItems(), 2, "Unhide")
+    eq(#GK.PublicHiddenList(), 0)
+end, {
+    { "the board", "    if o.poster ~= Me() and GK.PublicHiddenOn and GK.PublicHiddenOn(o.n) then return false end", "",
+      "UI/PublicBoard.lua" },
+    { "the list", "        out[#out + 1] = { who = who, t = type(t) == \"number\" and t or 0, on = true }", "",
+      "Core/Public.lua" },
 })
 
 controlled("public orders: 5 new a day per poster, withdrawn or not", function()
@@ -6857,7 +6958,7 @@ controlled("public orders: 20 new posters an hour, and 60 open orders on the boa
     eq(#GK.PublicOrders(), 60, "a full board takes no new one")
 end, {
     { "new posters", "        if newPosters.n >= NEW_POSTERS_PER_HOUR then return end", "", PO },
-    { "a full board", "    if OpenCount(s) >= MAX_OPEN then return end", "", PO },
+    { "a full board", "    if not other and OpenCount(s) >= MAX_OPEN then return end", "", PO },
 })
 
 controlled("public orders: the first claim closes the order and pauses the target a day; the poster's own claims nothing", function()
@@ -6954,7 +7055,7 @@ end, {
 
 controlled("public orders: ours - only on one who killed us or the guild lately, said on the channel, withdrawn", function()
     local GK = boardOn()
-    local t = { key = GANK, c = "ROGUE", rf = "Orc", sx = 2, l = 40 }
+    local t = { key = GANK, c = "ROGUE", rf = "Orc", sx = 2, l = 52 }      -- within 10 of our 60 (rule 2.9)
     local ok, why = GK.PublicCanPost(t)
     eq(ok, false)
     eq(why, "Only someone who killed you or your guild in the last 7 days.")
@@ -6963,8 +7064,8 @@ controlled("public orders: ours - only on one who killed us or the guild lately,
     local o = assert(GK.PublicPost(t, 200000, "c"))
     W.advance(3)
     local sent = W.boardSent[#W.boardSent].text
-    eq(sent, msg("W", 1, o.id, 1, GANK, "ROGUE", "Orc", 2, 40, 200000, o.expires, "o", "", "c", "A", 60) .. ";"
-        .. GK.PublicSum(msg("W", 1, o.id, 1, GANK, "ROGUE", "Orc", 2, 40, 200000, o.expires, "o", "", "c", "A", 60)))
+    eq(sent, msg("W", 1, o.id, 1, GANK, "ROGUE", "Orc", 2, 52, 200000, o.expires, "o", "", "c", "A", 60) .. ";"
+        .. GK.PublicSum(msg("W", 1, o.id, 1, GANK, "ROGUE", "Orc", 2, 52, 200000, o.expires, "o", "", "c", "A", 60)))
     eq(o.expires, time() - 3 + 48 * 3600, "48 hours")
     eq(select(2, GK.PublicCanPost(t)), "You have one on them already.")
     eq(GK.PublicPost({ key = "Other Orc" }, 600000, "c"), nil, "over 50g, or not a grudge")

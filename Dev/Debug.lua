@@ -1463,6 +1463,7 @@ do
     local function PutBack()
         if not before then return end
         GK.db.publicOrders, GK.db.publicScores, GK.db.publicHidden = before.orders, before.scores, before.hidden
+        GK.db.publicHiddenOn = before.hiddenOn
         before = nil
         GK.Changed()
         print(GK.TAG .. ": the public board is back as it was before /grudge debug board.")
@@ -1475,8 +1476,10 @@ do
         local now = time()
         local runs = now + 40 * 3600
         -- W;1;id;rev;name;class;raceFile;sex;level;reward;expires;state;hunter;why;side;mylevel
+        -- Tova at the target's own level: never more than 10 above them (rule 2.9), whoever the target is
+        local tl = (t.l and t.l > 0) and t.l or 60
         Hear("Tova Stormsong", "W", 1, 11, 1, t.key, t.c or "ROGUE", t.rf or theirs, t.sx or 2, t.l or 60, 500000, runs,
-            "o", nil, "g", side, 60)
+            "o", nil, "g", side, tl)
         Hear("Arne Bakke", "W", 1, 12, 1, "Gærd Balle", "HUNTER", theirs, 3, 58, 200000, runs, "o", nil, "c", side, 58)
         Hear("Sigrid Lunde", "G", 1, "Arne Bakke", 12, 50000, 60)
         Hear("Ylva Dahl", "G", 1, "Arne Bakke", 12, 100000, 60)
@@ -1498,7 +1501,7 @@ do
             return
         end
         before = { orders = Copy(GK.db.publicOrders), scores = Copy(GK.db.publicScores),
-            hidden = Copy(GK.db.publicHidden) }
+            hidden = Copy(GK.db.publicHidden), hiddenOn = Copy(GK.db.publicHiddenOn) }
         Fill()
         print(GK.TAG .. ": a made-up public board is up: Kill orders and Leaderboard, Public. Nothing was sent. "
             .. "/grudge debug board again puts the real one back.")

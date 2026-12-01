@@ -12,6 +12,8 @@
 -- paying, debts and disputes (rules 4.x); the pages and cards (#21).
 -- Worst case, per side: 60 open orders and 100 closed, 10 pledges and one claim each, 200 targets paused and the
 -- counts of 300 posters and 300 hunters. Our own orders, and those we backed or claimed, are never dropped for room.
+-- Since 2026-12-01 one open order on a player (rule 2.6) and none on a player more than 10 levels below its poster
+-- (rule 2.9), both checked by every receiver.
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")
 
@@ -21,7 +23,11 @@ local MAX_PLEDGE = 10 * 10000           -- from each backer
 local MAX_BACKERS = 10
 local MAX_OPEN_PER_POSTER = 3           -- rule 2.6
 local MAX_NEW_PER_DAY = 5
-local MAX_POSTERS_PER_TARGET = 3
+-- One open order on a player (rule 2.6): a second who wants them adds gold to it. Where two are posted at once, every
+-- client keeps the one posted first (Earlier), so all boards end with the same one. Three posters each with an order of
+-- their own were allowed until the owner picked the four guards of 2026-12-01 ("Alle fire").
+local LEVEL_GAP = 10                    -- rule 2.9: never on someone more than this many levels below the poster
+local PAID_AFTER = GK.DAY               -- rule 4.7: a claim this old and still not paid counts as unpaid
 local LASTS = 48 * 3600                 -- rule 2.5
 local PAUSE = 24 * 3600                 -- rule 2.7: after a claimed kill, nobody posts the target
 local GRUDGE_FOR = 7 * GK.DAY           -- rule 2.2: killed you or your guild this lately
@@ -174,13 +180,26 @@ local function OpenOf(s, poster)
     return n
 end
 
---- The posters with an open order on this target, but this one.
-local function PostersOn(s, target, but)
-    local n = 0
+--- The open order on this target by another poster than this one, or nil (rule 2.6: there is one at most).
+local function OpenOn(s, target, but)
     for _, o in pairs(s.orders) do
-        if o.n == target and o.state == "o" and o.poster ~= but then n = n + 1 end
+        if o.n == target and o.state == "o" and o.poster ~= but then return o end
     end
-    return n
+    return nil
+end
+
+--- Was an order (its expiry, its poster) posted before another? Every order runs LASTS, so the sooner it runs out the
+--- earlier it went up; the same second goes to the poster first by name. Every client answers the same.
+local function Earlier(exp, poster, exp2, poster2)
+    if exp ~= exp2 then return exp < exp2 end
+    return poster < poster2
+end
+
+--- More than LEVEL_GAP levels between a poster and the target, by the levels the order carries (rule 2.9). An
+--- unknown level, or one the game shows as "??" (-1), never stops an order.
+local function TooFarBelow(posterLevel, targetLevel)
+    local p, t = GK.ValidLevel(posterLevel), GK.ValidLevel(targetLevel)
+    return p ~= nil and t ~= nil and p > 0 and t > 0 and p - t > LEVEL_GAP
 end
 
 local function OpenCount(s)
@@ -248,12 +267,15 @@ function GK.PublicCanPost(t)
     if no then return false, "Not on the public board: " .. no .. "." end
     if not KilledUsLately(key, now) then return false, "Only someone who killed you or your guild in the last 7 days." end
     if Paused(s, key, now) then return false, "Someone got them for the board in the last 24 hours." end
+    if TooFarBelow(UnitLevel and UnitLevel("player"), t.l) then
+        return false, "They are more than 10 levels below you."
+    end
     for _, o in pairs(s.orders) do
         if o.poster == me and o.n == key and o.state == "o" then return false, "You have one on them already." end
     end
+    if OpenOn(s, key, me) then return false, "Someone has one on them: add your gold to it." end
     if OpenOf(s, me) >= MAX_OPEN_PER_POSTER then return false, "You have 3 public orders up." end
     if Tally(s.posted, me, now).dn >= MAX_NEW_PER_DAY then return false, "You posted 5 public orders today." end
-    if PostersOn(s, key, me) >= MAX_POSTERS_PER_TARGET then return false, "3 players have one on them: add to one." end
     return true
 end
 
@@ -381,9 +403,15 @@ local function OnOrder(who, f)
         return
     end
     if Paused(s, target, now) then return end
+    if TooFarBelow(f[16], f[9]) then return end          -- rule 2.9, by the levels the order says
     if OpenOf(s, who) >= MAX_OPEN_PER_POSTER then return end
-    if PostersOn(s, target, who) >= MAX_POSTERS_PER_TARGET then return end
-    if OpenCount(s) >= MAX_OPEN then return end
+    -- one order on a player (rule 2.6): the one posted first stays, on every client
+    local other = OpenOn(s, target, who)
+    if other then
+        if Earlier(other.expires or 0, other.poster, expires, who) then return end
+        if other.poster ~= Me() and Kept(other) then return end      -- one we put gold on or claimed stays
+    end
+    if not other and OpenCount(s) >= MAX_OPEN then return end
     local c = Tally(s.posted, who, now)
     if c.dn >= MAX_NEW_PER_DAY then return end
     local known = false
@@ -397,6 +425,16 @@ local function OnOrder(who, f)
         if now - newPosters.h >= 3600 then newPosters.h, newPosters.n = now, 0 end
         if newPosters.n >= NEW_POSTERS_PER_HOUR then return end
         newPosters.n = newPosters.n + 1
+    end
+    -- the earlier one goes only now, when this one is surely kept: ours is withdrawn, and its card says why
+    if other then
+        if other.poster == Me() then
+            Close(other, "x", now)
+            other.rev, other.lostTo = other.rev + 1, who
+            SayOrder(other)
+        else
+            s.orders[Key(other.poster, other.id)] = nil
+        end
     end
     c.dn = c.dn + 1
     s.orders[key] = { poster = who, id = id, rev = rev, n = target, c = GK.ValidClass(f[6]), rf = rf,
@@ -544,6 +582,25 @@ function GK.PublicRefuse(o)
     o.owed.refused = time()
     if GK.Changed then GK.Changed() end
     return true
+end
+
+--- How a poster has paid out lately, as this client heard it (rule 4.7): of their orders claimed more than a day ago or
+--- marked paid, how many they marked paid. Their own word (state p), from what we keep: a week of closed orders. Never
+--- sent, so nobody can make it look better than what we heard. Returns paid, claimed.
+function GK.PublicPosterRecord(poster)
+    local s = Store()
+    local paid, claimed, now = 0, 0, time()
+    if not s then return 0, 0 end
+    for _, o in pairs(s.orders) do
+        if o.poster == poster then
+            if o.state == "p" then
+                paid, claimed = paid + 1, claimed + 1
+            elseif o.state == "c" and now - (o.closedAt or now) >= PAID_AFTER then
+                claimed = claimed + 1
+            end
+        end
+    end
+    return paid, claimed
 end
 
 --- What a pot holds: the poster's reward and every pledge, in copper.

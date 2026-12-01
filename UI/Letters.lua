@@ -479,17 +479,22 @@ local PATCH_NOTES = {
     -- (the thank you to snupy went to 1.15.0, which ships first: "putt takken i .15 kanskje", the owner, 2026-12-01)
     ["1.16.0"] = { "December 2026", {
         { "New", {
-            { "Public board", "Kill orders and a weekly leaderboard shared with your whole side, not only your guild.",
+            { "Public board (beta)", "Kill orders and a weekly leaderboard shared with your whole side, not only your guild.",
               "Off until you turn it on in Settings, Public board. It never shows in chat." },
             { "Public kill orders", "Pick Public when you post. Up to 50g from you and 10g from each backer, for 48 hours.",
-              "Only for someone who killed you or your guild in the past week." },
+              "Only for someone who killed you or your guild in the past week. One order per player." },
             { "Public leaderboard", "This week's top players on your side, under Leaderboard, Public.",
               "Every number is the player's own word." },
-            { "Hide", "Hide a player from their public order or leaderboard card, and you won't see what they send." },
+            { "Hide", "Hide a player, or every order on a target, from a public order's card." },
             { "Public target near", "A warning when a public order's target is close. Turn it on in Settings, Public board." },
         } },
         { "Changed", {
             { "Ten seconds' grace", "Add your killer to the Death Note while you're still dead, and no horn blares in your ear. Warnings about someone you just added wait ten seconds." },
+        } },
+        -- "litt informasjon om dette at det er en beta feature og at vi tester og går heller litt hardere ut på reglene
+        -- enn for løst med en gang, så feedback ... kan de rapportere på curse" (the owner, 2026-12-01), in one plain line
+        { "In beta", {
+            { "Strict to start", "The public board's rules start strict while we test. If something feels off, tell us on CurseForge." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }

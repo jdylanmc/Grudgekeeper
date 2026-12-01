@@ -414,6 +414,7 @@ local publicAt = {}           -- [key] = GetTime() of the last "Public kill orde
 local function PublicNear(key)
     if GK.WarnStyle("alertPublicNear") == "off" or not (GK.PublicActive and GK.PublicActive()) then return end
     if Quiet(key) then return end                                -- our own public order, just posted
+    if GK.PublicHiddenOn and GK.PublicHiddenOn(key) then return end   -- their orders hidden (rule 5.7)
     local open = false
     for _, o in ipairs(GK.PublicOrdersOn and GK.PublicOrdersOn(key) or {}) do
         if not (GK.PublicHidden and GK.PublicHidden(o.poster)) then

@@ -286,8 +286,9 @@ local function HiddenRow()
         help = "You don't see their public orders or their score.",
         empty = "To stop seeing a player, click Hide on their public order or leaderboard card.",
         list = function() return GK.PublicHiddenList and GK.PublicHiddenList() or {} end,
-        unhide = function(who)
-            GK.PublicHide(who, false)
+        -- a hidden target (on, "Hide this target" on a public order's card, rule 5.7) comes back by its own Unhide
+        unhide = function(who, on)
+            if on then GK.PublicHideOrdersOn(who, false) else GK.PublicHide(who, false) end
             GK.Changed()
         end }
 end
@@ -975,7 +976,7 @@ local function HiddenPlayersRow(parent, y, r)
         line.unhide:SetPoint("RIGHT", -6, 0)
         line.unhide:SetText("Unhide")
         line.unhide:SetScript("OnClick", function(self)
-            if self.who then r.unhide(self.who) end
+            if self.who then r.unhide(self.who, self.on) end
             RefreshPage()
         end)
         f.lines[i] = line
@@ -1008,9 +1009,9 @@ local function HiddenPlayersRow(parent, y, r)
         for i, line in ipairs(self.lines) do
             local h = list[from + i]
             line:SetShown(h ~= nil)
-            line.unhide.who = h and h.who or nil
+            line.unhide.who, line.unhide.on = h and h.who or nil, h and h.on or nil
             if h then
-                line.name:SetText(h.who)
+                line.name:SetText(h.on and ("Orders on " .. h.who) or h.who)
                 line.when:SetText(h.t > 0 and GK.Ago and ("Hidden " .. GK.Ago(h.t)) or "")
             end
         end

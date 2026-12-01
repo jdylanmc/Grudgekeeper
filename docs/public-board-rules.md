@@ -44,10 +44,15 @@ to this file.
 2.4 Gold: at most 50g from the poster and 10g from each backer, with at most 10 backers. A pot is at most 150g.
     (4) **Picked**
 2.5 A public order lasts 48 hours. It has no free-text note, only one of three whys: Camping, Ganking or Killed me.
-2.6 At most 3 open public orders per poster, 5 new ones a day per poster, and 3 posters on one target.
+2.6 At most 3 open public orders per poster and 5 new ones a day per poster. One open order on a target: anyone else
+    who wants them adds gold to it (2.8). Where two go up at once, every client keeps the one posted first, and a
+    poster whose order lost sees it withdrawn, saying who was first. **Picked** (the owner, 2026-12-01: until then 3
+    posters could each have one on a target)
 2.7 After a claimed kill, nobody can post the same target for 24 hours.
 2.8 To add gold to an order that is already up, the order's side decides. Post a kill order lists the open orders
     first (#31).
+2.9 Never on a target more than 10 levels below the poster, by the levels the order carries; every receiver drops one
+    that breaks it. An unknown level, or "??", doesn't stop an order. **Picked** (the owner, 2026-12-01)
 
 ## 3. Claims, and what closes an order
 
@@ -73,6 +78,9 @@ to this file.
     guild (#18), and applies on public too. (11) **Picked**
 4.5 On public, a payer may answer "not convinced". That is kept as a dispute, and never locks anyone. (11) **Picked**
 4.6 Disputes are kept only in your own saved file, about 200 of them for 30 days, and never sent.
+4.7 A public order's card says how its poster has paid out this past week, as your own client heard it: of their
+    orders claimed more than a day ago or marked paid, how many they marked paid. Never sent. **Picked** (the owner,
+    2026-12-01)
 
 ## 5. Trust: what a receiver believes
 
@@ -92,6 +100,9 @@ to this file.
     Public lists them, the one hidden last first, each with Unhide.
 5.6 Trust you earn is never sent. Your client remembers players whose claims matched what you or your guild saw:
     200 names, for 30 days.
+5.7 Hide this target hides every order on that player, whoever posted it, and its near warning, for you alone; your
+    own order on them stays. Up to 200, listed with the hidden players as "Orders on" them, each with Unhide.
+    **Picked** (the owner, 2026-12-01)
 
 ## 6. The public leaderboard
 

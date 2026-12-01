@@ -115,11 +115,8 @@ function GK.PublicHidden(name)
     return key ~= nil and GK.db ~= nil and GK.db.publicHidden ~= nil and GK.db.publicHidden[key] ~= nil
 end
 
---- Hide a player, or with on false show them again. A full list lets the one hidden longest go.
-function GK.PublicHide(name, on)
-    local key = GK.KeyOf(name)
-    if not key or not GK.db then return end
-    local list = HiddenList()
+--- A name onto a hidden list, or off it with on false. A full list lets the one hidden longest go.
+local function SetHidden(list, key, on)
     if on == false then
         list[key] = nil
         return
@@ -134,15 +131,42 @@ function GK.PublicHide(name, on)
     list[key] = time()
 end
 
---- The hidden players, the one hidden last first (Settings, Public: Hidden players): { who, t }.
+--- Hide a player, or with on false show them again.
+function GK.PublicHide(name, on)
+    local key = GK.KeyOf(name)
+    if not key or not GK.db then return end
+    SetHidden(HiddenList(), key, on)
+end
+
+--- Orders on a player hidden, for you alone: someone you don't want to hunt, whoever posts them (rule 5.7, the owner's
+--- pick of four guards, 2026-12-01). Kept beside the hidden players, MAX_HIDDEN of them, and listed with them.
+function GK.PublicHiddenOn(name)
+    local key = GK.KeyOf(name)
+    return key ~= nil and GK.db ~= nil and GK.db.publicHiddenOn ~= nil and GK.db.publicHiddenOn[key] ~= nil
+end
+
+--- Hide the orders on a player, or with on false show them again.
+function GK.PublicHideOrdersOn(name, on)
+    local key = GK.KeyOf(name)
+    if not key or not GK.db then return end
+    GK.db.publicHiddenOn = type(GK.db.publicHiddenOn) == "table" and GK.db.publicHiddenOn or {}
+    SetHidden(GK.db.publicHiddenOn, key, on)
+end
+
+--- The hidden players, and the players whose orders are hidden (on = true), the one hidden last first (Settings,
+--- Public: Hidden players): { who, t, on }.
 function GK.PublicHiddenList()
     local out = {}
     for who, t in pairs(GK.db and GK.db.publicHidden or {}) do
         out[#out + 1] = { who = who, t = type(t) == "number" and t or 0 }
     end
+    for who, t in pairs(GK.db and type(GK.db.publicHiddenOn) == "table" and GK.db.publicHiddenOn or {}) do
+        out[#out + 1] = { who = who, t = type(t) == "number" and t or 0, on = true }
+    end
     table.sort(out, function(a, b)
         if a.t ~= b.t then return a.t > b.t end
-        return a.who < b.who
+        if a.who ~= b.who then return a.who < b.who end
+        return not a.on and b.on == true                 -- the player before the orders on them
     end)
     return out
 end

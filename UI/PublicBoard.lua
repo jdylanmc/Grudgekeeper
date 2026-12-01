@@ -31,9 +31,11 @@ local function FirstName(key)
     return s:match("^[^ ]+") or s                   -- not %S: see GK.SameName
 end
 
---- Shown on the board: not hidden (rule 5.5), open, or claimed within the day.
+--- Shown on the board: not hidden (rule 5.5) nor on a player whose orders you hid (rule 5.7, but your own), open, or
+--- claimed within the day.
 local function Listed(o, now)
     if GK.PublicHidden and GK.PublicHidden(o.poster) then return false end
+    if o.poster ~= Me() and GK.PublicHiddenOn and GK.PublicHiddenOn(o.n) then return false end
     if o.state == "o" then return (o.expires or 0) > now end
     return (o.state == "c" or o.state == "p") and now - (o.closedAt or now) < SHOW_CLAIMED
 end
@@ -131,6 +133,11 @@ function GK.PublicCard(poster, id)
     else
         lines[#lines + 1] = ("Posted by: %s%s"):format(GK.Show(o.poster),
             LIB.KnownGuildie(o.poster) and "" or ", not in your guild")
+        -- how they have paid out lately, as this client heard it (rule 4.7)
+        local paid, claimed = 0, 0
+        if GK.PublicPosterRecord then paid, claimed = GK.PublicPosterRecord(o.poster) end
+        lines[#lines + 1] = claimed > 0 and ("Paid out: %d of %d claims this past week"):format(paid, claimed)
+            or "Paid out: no claims this past week"
     end
     if o.why and WHY[o.why] then lines[#lines + 1] = "Why: " .. WHY[o.why] end
     local pot, n = GK.PublicPot(o), Backers(o)
@@ -165,7 +172,10 @@ function GK.PublicCard(poster, id)
                 :format(GK.MoneyText(d0.share), GK.Show(d0.to))
         end
     end
-    if o.state == "x" then
+    if o.state == "x" and o.lostTo then
+        -- ours went up just after theirs, and one player has one order (rule 2.6)
+        lines[#lines + 1] = ("Withdrawn: %s posted one on them first"):format(GK.Show(o.lostTo))
+    elseif o.state == "x" then
         lines[#lines + 1] = "Withdrawn"
     elseif o.state == "e" then
         lines[#lines + 1] = "Ran out"
@@ -181,6 +191,9 @@ function GK.PublicCard(poster, id)
                 if GK.OpenPublicPost then GK.OpenPublicPost(Target(o)) end
             end }
             d.buttons[2] = { "Hide " .. FirstName(o.poster), function() GK.PublicHide(o.poster) end }
+            -- every order on the target, whoever posts it, for you alone (rule 5.7); "Hide orders on <name>" ran past a
+            -- button's 140 for most names
+            d.buttons[3] = { "Hide this target", function() GK.PublicHideOrdersOn(o.n) end }
         end
     end
     return d

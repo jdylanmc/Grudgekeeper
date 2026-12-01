@@ -8,6 +8,25 @@ M.dir = ""                  -- where the addon's files are (the repo root, with 
 -- A control: { file = "Core/Public.lua", rule = "...", with = "..." } loads that file with the rule, which must be in
 -- it exactly once, put to `with`. The case run so must fail, or it is not looking at the rule.
 M.mutate = nil
+
+--- Load one of the addon's files into GK, with a control's rule cut out of it where M.mutate names that file (run.lua's
+--- controlled): boot's own files, and any a test loads after (UI/PublicBoard.lua).
+function M.loadFile(file, GK)
+    local chunk
+    if M.mutate and M.mutate.file == file then
+        local f = assert(io.open(M.dir .. file, "rb"))
+        -- one line ending, whatever git checked out, so a rule written with a line break matches
+        local src = f:read("*a"):gsub(string.char(13), "")
+        f:close()
+        local a, b = src:find(M.mutate.rule, 1, true)
+        assert(a, "control: the rule is not in " .. file .. ": " .. M.mutate.rule)
+        assert(not src:find(M.mutate.rule, b + 1, true), "control: the rule is in " .. file .. " more than once")
+        chunk = assert((loadstring or load)(src:sub(1, a - 1) .. (M.mutate.with or "") .. src:sub(b + 1), "@" .. file))
+    else
+        chunk = assert(loadfile(M.dir .. file))
+    end
+    chunk("Grudgekeeper", GK)
+end
 M.base = 1800000000         -- time() at clock 0
 
 local function copy(v)
@@ -224,20 +243,7 @@ function M.boot(opts)
     local GK = {}
     for _, file in ipairs({ "Core/Core.lua", "Core/Alts.lua", "Core/Notes.lua", "Core/Import.lua", "Core/Public.lua",
             "Core/PublicOrders.lua", "Core/PublicScores.lua" }) do
-        local chunk
-        if M.mutate and M.mutate.file == file then
-            local f = assert(io.open(M.dir .. file, "rb"))
-            -- one line ending, whatever git checked out, so a rule written with a line break matches
-            local src = f:read("*a"):gsub(string.char(13), "")
-            f:close()
-            local a, b = src:find(M.mutate.rule, 1, true)
-            assert(a, "control: the rule is not in " .. file .. ": " .. M.mutate.rule)
-            assert(not src:find(M.mutate.rule, b + 1, true), "control: the rule is in " .. file .. " more than once")
-            chunk = assert((loadstring or load)(src:sub(1, a - 1) .. (M.mutate.with or "") .. src:sub(b + 1), "@" .. file))
-        else
-            chunk = assert(loadfile(M.dir .. file))
-        end
-        chunk("Grudgekeeper", GK)
+        M.loadFile(file, GK)
     end
     -- opts.ui: the ledger's side of the notes (NotesUI.lua), with stand-ins for the files it builds on
     if opts.ui then require("ui_mock").load(M, GK) end
