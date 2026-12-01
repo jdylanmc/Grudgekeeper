@@ -461,6 +461,8 @@ local PATCH_NOTES = {
             { "Kill orders", "Now Guild, Mine and Done. Done shows the orders your guild finished this past week." },
             { "News", "Guild and Mine at the top, like Kill orders, instead of the Only mine box." },
             { "Karma", "Shame and Kudos share one tab, called Karma." },
+            { "Empty pages", "An empty page is a ledger waiting for names, and says how long it has been quiet.",
+              "Beside an empty News or Karma: the guild's kills, deaths and kill orders this week." },
             { "Post a kill order", "Orders already open come first, so you add gold instead of posting twice. A new order needs the full name." },
             { "Targeting warning", "Marked BETA: it relies on enemy nameplates and is still being tested." },
             { "Names", "Cyrillic, Korean and Chinese names show on splashes and toasts, and Skyborne get their own portrait." },
@@ -487,8 +489,6 @@ local PATCH_NOTES = {
         } },
         { "Changed", {
             { "Ten seconds' grace", "Add your killer to the Death Note while you're still dead, and no horn blares in your ear. Warnings about someone you just added wait ten seconds." },
-            { "Empty pages", "An empty page is a ledger waiting for names, and says how long it has been quiet.",
-              "Beside an empty News or Karma: the guild's kills, deaths and kill orders this week." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }
