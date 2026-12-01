@@ -7009,6 +7009,10 @@ controlled("public orders: a dispute shows on both, as counts, only from someone
     end
     eq(Ds(1), 1, "our dispute said")
     eq(select(2, GK.PublicPayerRecord(ME)), 1, "and shown on us too")
+    local told
+    for _, l in ipairs(GK.PublicCard(KARI, 2).lines) do if l:find("^You said you won't pay") then told = l end end
+    eq(told, "You said you won't pay: it shows on you and on Peer. Paying after takes it back.",
+        "the card says it shows, not that it is never sent")
     assert(GK.PublicPaid(o))
     W.advance(5)
     eq(Ds(0), 1, "paid after all: taken back")

@@ -271,7 +271,9 @@ function GK.PublicCard(poster, id)
         if d0.paid then
             Say("You paid", ("%s to %s"):format(GK.MoneyText(d0.share), GK.Show(d0.to)))
         elseif d0.refused then
-            Say(nil, "You said you won't pay: kept here as a dispute, never sent.")
+            -- said on the board since 2026-12-01, and counted on both (rule 4.6); paying after takes it back
+            Say(nil, ("You said you won't pay: it shows on you and on %s. Paying after takes it back.")
+                :format(FirstName(d0.to)))
         else
             Say("You owe", ("%s to %s, if you believe them. Mail or trade it and it is marked paid.")
                 :format(GK.MoneyText(d0.share), GK.Show(d0.to)))

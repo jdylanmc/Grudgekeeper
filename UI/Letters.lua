@@ -950,8 +950,9 @@ local function NoteContent(L)
         local mine = L.poster == LIB.Me()
         p[#p + 1] = ("%s says they got %s, on %s public kill order."):format(show(L.h or "Someone"), show(L.n),
             mine and "your" or (show(L.poster or "?") .. "'s"))
-        p[#p + 1] = ("Your part is %s, if you believe them. Pay at a mailbox, or say on the order that you won't.")
-            :format(GK.MoneyText(L.share or 0))
+        -- a refusal is said on the board since 2026-12-01 and shows on both (rule 4.6): told before it is pressed
+        p[#p + 1] = ("Your part is %s, if you believe them. Pay at a mailbox, or say on the order that you won't: "
+            .. "a refusal shows on both of you."):format(GK.MoneyText(L.share or 0))
         closing = nil
         action = { "See the order", function() if GK.OpenPublicOrder then GK.OpenPublicOrder(L.poster, L.pid) end end }
         return "A claim", p, closing, "seal_red", false, action

@@ -15,10 +15,11 @@ to this file.
     Off", that opens it. **Picked**
 1.3 With the switch on, you are on the public leaderboard. Mode Private and "What you share: Nothing" keep you off
     everything public. **Picked**
-1.4 Only four things go on the public channel:
+1.4 Only five things go on the public channel:
     - an order;
     - a pledge of gold;
     - a claim or a witness;
+    - a claim you won't pay, or its taking back (rule 4.6, since 2026-12-01);
     - your own score this week.
 1.5 Never public:
     - kills, deaths and assists one by one;

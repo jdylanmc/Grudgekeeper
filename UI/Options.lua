@@ -503,8 +503,9 @@ function GK.SettingsChapters()
             HiddenRow(),
             Ruled(),
             -- "mye tekst som ikke gir mening? ... dårlig skrevet" (the owner, 2026-12-01): what goes out, then how
-            Note("Shared under your name: your public orders, gold you put on others' orders, your claims and this "
-                .. "week's score. Never where you are, and never your notes."),
+            -- the claims you won't pay too, since 2026-12-01 (rule 4.6): what goes out has to be all of it
+            Note("Shared under your name: your public orders, gold you put on others' orders, your claims, the claims "
+                .. "you won't pay, and this week's score. Never where you are, and never your notes."),
             Note("It works through a hidden chat channel, joined only while this is on. Setting What you share to "
                 .. "Nothing turns it off too."),
           } },
