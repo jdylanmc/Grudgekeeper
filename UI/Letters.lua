@@ -491,7 +491,7 @@ local function BuildNotes()
             self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * 40)))
         end)
     end
-    f.lines, f.rules = {}, {}
+    f.lines, f.rules, f.unders = {}, {}, {}
     -- a version's thank you, above the rest: its lead and words in a thin frame of the blood ink
     f.thanks = CreateFrame("Frame", nil, f.body, "BackdropTemplate")
     f.thanks:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8",
@@ -544,6 +544,19 @@ local function NotesRule(i)
     return t
 end
 
+--- The next line under a part's heading, in the blood ink, made once and kept.
+local function NotesUnder(i)
+    local t = notes.unders[i]
+    if not t then
+        t = notes.body:CreateTexture(nil, "ARTWORK")
+        t:SetHeight(1)
+        notes.unders[i] = t
+    end
+    GK.Paint(t, "blood", 0.45)
+    t:Show()
+    return t
+end
+
 --- Open the patch notes of a version (none: the latest). Drawn anew each time, in the skin of the moment.
 function GK.OpenPatchNotes(version)
     local p = PATCH_NOTES[version or PATCH_LATEST] or PATCH_NOTES[PATCH_LATEST]
@@ -579,12 +592,20 @@ function GK.OpenPatchNotes(version)
         thanks:SetBackdropBorderColor(GK.BLOOD[1], GK.BLOOD[2], GK.BLOOD[3], 0.35)
         y = y + tall + 4
     end
+    -- Three steps apart in the game's own fonts (the owner's screenshot, 2026-12-01: "heders, titler og tekst er nesten
+    -- like store så vanskelig å se noe formatering"): a part's heading large in the title's type with a line under it,
+    -- a point's lead in the text's type in blood, its words in ink.
     for si, section in ipairs(p[2]) do
-        if si > 1 or p.thanks then y = y + 8 end
+        if si > 1 or p.thanks then y = y + 12 end
         n = n + 1
-        local h = NotesLine(n, GK.BLOOD, GK.TITLE_FONT, 17)
+        local h = NotesLine(n, GK.BLOOD, GK.TITLE_FONT, 22)
         h:SetText(section[1])
-        Put(h, "head", 5)
+        Put(h, "head", 2)
+        local under = NotesUnder(si)
+        under:ClearAllPoints()
+        under:SetPoint("TOPLEFT", 0, -(y + 1))
+        under:SetWidth(NOTES_TEXT_W)
+        y = y + 9
         for pi, point in ipairs(section[2]) do
             if pi > 1 then
                 r = r + 1
@@ -595,7 +616,7 @@ function GK.OpenPatchNotes(version)
                 y = y + 8
             end
             n = n + 1
-            local lead = NotesLine(n, GK.BLOOD, GK.TITLE_FONT, 15)
+            local lead = NotesLine(n, GK.BLOOD, GK.TEXT_FONT, 13)
             lead:SetText(point[1])
             Put(lead, "lead", 1)
             n = n + 1
@@ -612,6 +633,7 @@ function GK.OpenPatchNotes(version)
     end
     for i = n + 1, #f.lines do f.lines[i]:Hide() end
     for i = r + 1, #f.rules do f.rules[i]:Hide() end
+    for i = #p[2] + 1, #f.unders do f.unders[i]:Hide() end
     local go = p[3]
     f.goFn = go and go[2] or nil
     if go then f.go:SetText(go[1]) end
