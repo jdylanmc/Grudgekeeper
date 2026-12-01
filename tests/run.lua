@@ -2775,6 +2775,166 @@ test("fulfilled lately: an order we only came to hear was closed is one, with no
 end)
 
 -- ---------------------------------------------------------------------------
+-- When a kill order was got (Daniel, 2026-11-29: someone logging on should see "fulfilled 3 days ago", not "just
+-- now"). The kill's time goes on the end of F, C and O as killedAt. It only changes what the Done views say:
+-- doneAt, which starts the debt lock and decides what is kept and passed on, stays the time we heard.
+-- ---------------------------------------------------------------------------
+--- Kari's order on Aaa, posted four days ago and got by Edvard three days ago, as her C says it now.
+local function kariSaysGot(GK, killed, extra)
+    local now = time()
+    GK.ReceiveForTest("Grudgekeeper", msg("C", 1, 101, "Aaa-Realm", "ROGUE", "Orc", 35, "", 2000, now - 4 * 86400,
+        now + 86400, "d", EDVARD, "", "", "", "", killed, extra), "GUILD", KARI)
+    return GK.Store().orders[KARI .. "#101"]
+end
+
+--- A message's fields, empty ones kept, by position.
+local function fieldsOf(text)
+    local fields = {}
+    for v in (text .. ";"):gmatch("([^;]*);") do fields[#fields + 1] = v end
+    return fields
+end
+
+test("kill time: the poster's C says when it was got; doneAt stays the time we heard", function()
+    local GK = bootOrders()
+    local now = time()
+    local o = kariSaysGot(GK, now - 3 * 86400)
+    eq(o.killedAt, now - 3 * 86400, "the kill's time, from field 18")
+    eq(o.doneAt, now, "doneAt: when we heard, as before (the debt lock counts from it)")
+    eq(o.late, true)
+    eq(GK.KilledAt(o), now - 3 * 86400, "the Done views show the kill's time")
+end)
+
+test("kill time: a C from an older client without field 18 reads as before", function()
+    local GK = bootOrders()
+    local o = kariSaysGot(GK, nil)
+    eq(o.killedAt, nil)
+    eq(GK.KilledAt(o), o.doneAt, "no kill time: the time we heard")
+end)
+
+test("kill time: out of range, in the future, or before the order was posted is clamped or dropped", function()
+    local GK = bootOrders()
+    local now = time()
+    eq(kariSaysGot(GK, "soon").killedAt, nil, "not a number")
+    GK = bootOrders()
+    eq(kariSaysGot(GK, now + 3600).killedAt, now, "never after we heard of it")
+    GK = bootOrders()
+    eq(kariSaysGot(GK, now - 10 * 86400).killedAt, now - 4 * 86400, "never before the order was posted")
+end)
+
+test("kill time: a poster whose clock runs ahead never makes it later than when we heard", function()
+    local GK = bootOrders()
+    local now = time()
+    local o = kariSaysGot(GK, nil)                       -- heard closed, no kill time
+    o.doneAt = now - 3600                                -- an hour ago
+    -- Kari's C again, her clock two hours ahead: posted "in the future", so o.t is read as our now
+    GK.ReceiveForTest("Grudgekeeper", msg("C", 1, 101, "Aaa-Realm", "ROGUE", "Orc", 35, "", 2000, now + 7200,
+        now + 86400, "d", EDVARD, "", "", "", "", now - 7200), "GUILD", KARI)
+    eq(o.t, now, "the posted time is held to our now")
+    eq(o.killedAt, now - 3600, "the kill time stops at when we heard, not at the posted time")
+end)
+
+test("kill time: none on an open or withdrawn order", function()
+    local GK = bootOrders()
+    local now = time()
+    GK.ReceiveForTest("Grudgekeeper", msg("C", 1, 101, "Aaa-Realm", "ROGUE", "Orc", 35, "", 2000, now - 86400,
+        now + 86400, "x", "", "", "", "", "", now - 60), "GUILD", KARI)
+    eq(GK.Store().orders[KARI .. "#101"].killedAt, nil, "withdrawn: nobody got them")
+end)
+
+test("kill time: a relay (O) gives it when we have none, and never overwrites the poster's", function()
+    local GK = bootOrders()
+    local now = time()
+    local function relay(killed)
+        GK.ReceiveForTest("Grudgekeeper", msg("O", 1, KARI, 101, "Aaa-Realm", "ROGUE", "Orc", 35, "", 2000,
+            now - 4 * 86400, now + 86400, "d", EDVARD, "", "", "", "", killed), "GUILD", EDVARD)
+        return GK.Store().orders[KARI .. "#101"]
+    end
+    eq(relay(now - 2 * 86400).killedAt, now - 2 * 86400, "field 19 of O")
+    eq(relay(now - 3600).killedAt, now - 2 * 86400, "a second relay: the first we had stands")
+    GK = bootOrders()
+    kariSaysGot(GK, now - 3 * 86400)
+    eq(relay(now - 3600).killedAt, now - 3 * 86400, "the poster's word stands over a relay")
+end)
+
+test("kill time: the hunter's F carries it, said again later too, and fills in an order closed late", function()
+    local GK = bootOrders()
+    local now = time()
+    local o = kariSaysGot(GK, nil)                       -- closed by Kari's C, no kill time: late
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", "", now - 60), "GUILD", KARI)
+    eq(o.killedAt, nil, "not the hunter: an F from anyone else says nothing about when")
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", "", now - 3 * 86400), "GUILD", EDVARD)
+    eq(o.killedAt, now - 3 * 86400, "Edvard got them: his F says when")
+    o.killedAt = now - 3600                              -- as if a relay had come first, with another time
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", "", now - 3 * 86400), "GUILD", EDVARD)
+    eq(o.killedAt, now - 3 * 86400, "the hunter's word goes over a relay's")
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", ""), "GUILD", EDVARD)
+    eq(o.killedAt, now - 3 * 86400, "an F without the time keeps what we had")
+    -- an F heard as it happens, from an older client without field 7: no kill time, and doneAt is right anyway
+    local o2 = kariPosts(GK, 102, "Bbb")
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 102, "Hillsbrad Foothills", ""), "GUILD", EDVARD)
+    eq(o2.killedAt, nil)
+    eq(GK.KilledAt(o2), o2.doneAt)
+end)
+
+test("kill time: as the poster, our C says when the hunter's F said they were got", function()
+    local GK = bootOrders()
+    W.LIB.Debounce = function() end
+    GK.FaceOf = function() return {} end
+    assert(GK.PostOrder({ key = "Bbb", c = "MAGE", r = "Troll", l = 40 }, 0), "posted")
+    local o
+    for _, x in pairs(GK.Store().orders) do if x.by == ME then o = x end end
+    local now = time()
+    W.advance(600)
+    W.takeSent()
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, ME, o.id, "Hillsbrad Foothills", "", now + 60), "GUILD", EDVARD)
+    eq(o.killedAt, now + 60)
+    local c
+    for _, m in ipairs(W.takeSent()) do if m.text:sub(1, 2) == "C;" then c = m.text end end
+    assert(c, "our word as the poster went out")
+    eq(tonumber(fieldsOf(c)[18]), now + 60, "C field 18: the kill's time")
+end)
+
+test("kill time: our own kill sends it on F and on the O we pass on; a late one goes as none", function()
+    local GK = bootOrders()
+    local now = time()
+    -- our kill on Kari's order
+    local o = kariOrders(GK, "Aaa").Aaa
+    W.LIB.Debounce = function() end                   -- our row after the kill: not this test's
+    GK.FaceOf = function() return {} end              -- Core.lua's, not loaded here
+    W.takeSent()
+    GK.Fulfil(o, "Hillsbrad Foothills")
+    eq(o.killedAt, now)
+    local f
+    for _, m in ipairs(W.takeSent()) do if m.text:sub(1, 2) == "F;" then f = m.text end end
+    eq(f, msg("F", 1, KARI, 101, "Hillsbrad Foothills", "", now), "field 7: the kill's time")
+    -- passed on to a guildie who logs in: field 19 of O carries it
+    W.advance(3600)
+    GK.ReceiveForTest("Grudgekeeper", msg("Q", 1), "GUILD", EDVARD)
+    W.advance(30)
+    local sent = {}
+    for _, m in ipairs(W.takeSent()) do sent[m.text:sub(1, 2)] = m.text end
+    assert(sent["O;"], "Kari's order passed on")
+    eq(tonumber(fieldsOf(sent["O;"])[19]), now, "O field 19: the kill's time")
+    -- an order we only heard was got, with no kill time from anyone: nothing goes in field 19
+    GK = bootOrders()
+    W.LIB.Debounce = function() end
+    GK.FaceOf = function() return {} end
+    kariSaysGot(GK, nil)
+    W.advance(3600)
+    W.takeSent()
+    GK.ReceiveForTest("Grudgekeeper", msg("Q", 1), "GUILD", EDVARD)
+    W.advance(30)
+    local relayed = false
+    for _, m in ipairs(W.takeSent()) do
+        if m.text:sub(1, 2) == "O;" then
+            relayed = true
+            eq(fieldsOf(m.text)[19] or "", "", "never the time we heard it")
+        end
+    end
+    assert(relayed, "the late order was passed on")
+end)
+
+-- ---------------------------------------------------------------------------
 -- The ledger's pages (UI/Window.lua), loaded for real over Guild.lua and Profile.lua: their rows, views and links,
 -- with no frame built. Leaderboard and News became one Guild tab on 2026-11-29, and the Kill orders row went from
 -- All / Bounties / Mine to Guild / Mine / Done (#16).
@@ -2804,6 +2964,46 @@ local function page(GK, name)
         if def.name == name then return def, i end
     end
 end
+
+-- fails without the kill's time in the Done views: they said the time we heard ("just now"), not when it was got
+test("kill time: Done and the empty page say the kill's age, not when we heard", function()
+    local GK = bootLedger()
+    GK.Ago = function(t) return ("%d d ago"):format(math.floor((time() - t) / 86400 + 0.5)) end
+    local now = time()
+    local o = kariSaysGot(GK, now - 3 * 86400)
+    eq(o.doneAt, now, "heard just now")
+    local orders = page(GK, "Kill orders")
+    orders.setView("done")
+    eq(orders.items()[1].sub, "Edvard got them - 3 d ago", "Done row: the kill's age")
+    orders.setView("guild")
+    eq(select(2, orders.items()), "No open kill orders. The last one, on Aaa, was got by Edvard 3 d ago.")
+end)
+
+-- fails while Done lists and orders by doneAt: a kill from days ago heard today came first, and one from before the
+-- week stayed for another week (Daniel, 2026-12-01: "we changed the done list as well")
+test("kill time: Done lists and orders by when it was got, and a kill from before the week is not in it", function()
+    local GK = bootLedger()
+    local now = time()
+    local a = kariSaysGot(GK, now - 3 * 86400)            -- heard now, got 3 days ago
+    local b = kariPosts(GK, 102, "Bbb")                   -- heard as it happened, an hour ago
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 102, "Hillsbrad Foothills", "", now), "GUILD", EDVARD)
+    b.doneAt, b.killedAt = now - 3600, now - 3600
+    GK.ReceiveForTest("Grudgekeeper", msg("C", 1, 103, "Ccc-Realm", "ROGUE", "Orc", 35, "", 0, now - 9 * 86400,
+        now - 7 * 86400, "d", EDVARD, "", "", "", "", now - 8 * 86400), "GUILD", KARI)
+    local c = GK.Store().orders[KARI .. "#103"]
+    eq(c.doneAt, now, "heard now")
+    local list = GK.FulfilledLately(nil, 7 * 86400)
+    eq(#list, 2, "got 8 days ago: not in the week, though heard today")
+    eq(list[1], b, "the later kill first")
+    eq(list[2], a)
+    eq(#GK.FulfilledLately(), 1, "the last day: only the kill from an hour ago")
+    local orders = page(GK, "Kill orders")
+    orders.setView("done")
+    local items = orders.items()
+    eq(#items, 2)
+    eq(items[1].key, "d:" .. b.key)
+    eq(items[2].ts, now - 3 * 86400, "a row's time is the kill's")
+end)
 
 local function linkTexts(def)
     local out = {}
