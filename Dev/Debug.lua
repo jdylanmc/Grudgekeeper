@@ -1430,3 +1430,80 @@ do
         frame:Raise()
     end
 end
+
+-- ---------------------------------------------------------------------------
+-- /grudge debug board: the public board filled with made-up players, to see every page of it alone - "hvordan kan vi
+-- teste alt det her før vi releaser?" (the owner, 2026-12-01). Each message goes through the board's own reader
+-- (GK.PublicReceive), so what a receiver believes is the same as for a real one, and nothing is sent. One order is on
+-- your target when that is an enemy player, so its nameplate brings the near warning; one has backers, one is
+-- claimed, and six players are on the week's leaderboard beside you. Typed again, or at a logout or reload, the
+-- board's orders, rows and hidden players are put back as they were - and with them whatever real ones came meanwhile.
+-- ---------------------------------------------------------------------------
+do
+    local PREFIX = "GKBoard"
+    local before                      -- { orders, scores, hidden } as they were, while the made-up board is up
+    -- made-up names, none of a real player's (CONTRIBUTING.md)
+    local PLAYERS = { { "Tova Stormsong", 60, "WARRIOR", 180, 20, 6, 5 }, { "Arne Bakke", 58, "MAGE", 140, 16, 4, 8 },
+        { "Sigrid Lunde", 60, "PRIEST", 95, 11, 2, 9 }, { "Brann Hoel", 55, "ROGUE", 60, 7, 1, 3 },
+        { "Ylva Dahl", 60, "HUNTER", 33, 4, 0, 6 }, { "Odd Rustad", 52, "PALADIN", 12, 2, 0, 1 } }
+
+    local function Copy(v) return type(v) == "table" and CopyTable(v) or v end
+
+    --- A made-up player's message, signed as their client signs it, through the board's own door.
+    local function Hear(who, ...)
+        local parts = {}
+        for i = 1, select("#", ...) do
+            local v = select(i, ...)
+            parts[i] = v == nil and "" or tostring(v)
+        end
+        local body = table.concat(parts, ";")
+        GK.PublicReceive(PREFIX, body .. ";" .. GK.PublicSum(body), "CHANNEL", who)
+    end
+
+    local function PutBack()
+        if not before then return end
+        GK.db.publicOrders, GK.db.publicScores, GK.db.publicHidden = before.orders, before.scores, before.hidden
+        before = nil
+        GK.Changed()
+        print(GK.TAG .. ": the public board is back as it was before /grudge debug board.")
+    end
+
+    local function Fill()
+        local side = UnitFactionGroup("player") == "Horde" and "H" or "A"
+        local theirs = side == "H" and "Human" or "Orc"         -- a race of the other side, for the made-up targets
+        local t = TheEnemy()
+        local now = time()
+        local runs = now + 40 * 3600
+        -- W;1;id;rev;name;class;raceFile;sex;level;reward;expires;state;hunter;why;side;mylevel
+        Hear("Tova Stormsong", "W", 1, 11, 1, t.key, t.c or "ROGUE", t.rf or theirs, t.sx or 2, t.l or 60, 500000, runs,
+            "o", nil, "g", side, 60)
+        Hear("Arne Bakke", "W", 1, 12, 1, "Gærd Balle", "HUNTER", theirs, 3, 58, 200000, runs, "o", nil, "c", side, 58)
+        Hear("Sigrid Lunde", "G", 1, "Arne Bakke", 12, 50000, 60)
+        Hear("Ylva Dahl", "G", 1, "Arne Bakke", 12, 100000, 60)
+        Hear("Sigrid Lunde", "W", 1, 13, 1, "Grim Hauk", "WARLOCK", theirs, 2, 57, 100000, runs, "o", nil, "k", side, 60)
+        Hear("Brann Hoel", "K", 1, "Sigrid Lunde", 13, 55)
+        -- L;1;level;class;weekId;points;kills;assists;deaths;side - within the guild's bounds and an hour's growth
+        local week = GK.WeekId()
+        for _, p in ipairs(PLAYERS) do
+            Hear(p[1], "L", 1, p[2], p[3], week, p[4], p[5], p[6], p[7], side)
+        end
+        GK.Changed()
+    end
+
+    --- /grudge debug board: the made-up board up, or typed again, put back.
+    function GK.FakeBoard()
+        if before then return PutBack() end
+        if not (GK.PublicActive and GK.PublicActive() and GK.PublicReceive) then
+            print(GK.TAG .. ": turn the public board on first: Settings, Public board.")
+            return
+        end
+        before = { orders = Copy(GK.db.publicOrders), scores = Copy(GK.db.publicScores),
+            hidden = Copy(GK.db.publicHidden) }
+        Fill()
+        print(GK.TAG .. ": a made-up public board is up: Kill orders and Leaderboard, Public. Nothing was sent. "
+            .. "/grudge debug board again puts the real one back.")
+        GK.OpenWindow(1)
+    end
+
+    LIB.On("PLAYER_LOGOUT", PutBack)
+end

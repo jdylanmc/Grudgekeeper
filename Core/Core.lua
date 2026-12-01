@@ -1757,6 +1757,8 @@ SlashCmdList.GRUDGEKEEPER = function(msg)
         GK.TestNewer()                -- a guildie with a newer Grudgekeeper, its line in chat (Debug.lua)
     elseif cmd == "debug public" and GK.PublicProbe then
         GK.PublicProbe()              -- the public board's checks one player can make alone (Debug.lua, #14)
+    elseif cmd == "debug board" and GK.FakeBoard then
+        GK.FakeBoard()                -- the public board filled with made-up players, nothing sent (Debug.lua)
     elseif cmd == "debug meter" then
         GK.MeterProbe()               -- the game's damage meter after a fight (Kills.lua)
     elseif cmd == "debug" then
