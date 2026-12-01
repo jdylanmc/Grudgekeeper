@@ -464,24 +464,24 @@ local PATCH_NOTES = {
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
     -- "jeg vil også ha en artig patch notes, i tillegg til å takke twitch.tv/snupy for hans hjelp og tilbakemeldinger"
-    -- (the owner, 2026-12-01). The day is the tag's to set.
-    ["1.16.0"] = { "December 2026", {
+    -- (the owner, 2026-12-01), the words as approved in the preview. The day is the tag's to set.
+    ["1.16.0"] = { "December 2026",
+    -- first, in its frame: "thanks kan stå øverst!"; what he did, not how many have it: "takketeksten trenger ikke nevne
+    -- hvor mange vi har ... det at han har hjulpet addonen å vokse og gitt feedback og hypet opp" (the owner, 2026-12-01)
+    thanks = { "Thank you, snupy", "You showed Grudgekeeper off from early on, got people excited about it and helped it grow, and your feedback has made it better. (twitch.tv/snupy)" },
+    {
         { "New", {
-            { "Public board", "Your grudges no longer stop at your guild. Turn it on under Settings, Public board, to share kill orders and a weekly leaderboard with players on your side.",
-              "Off until you turn it on. Nothing goes out before, and it never shows in chat." },
-            { "Public kill orders", "Pick Public at the bottom of Post a kill order. Up to 50g from you and 10g from each backer, for 48 hours.",
-              "Only someone who killed you or your guild in the last week can go up." },
-            { "Public leaderboard", "The week's best on your side, under Leaderboard, Public. Every number is the player's own word." },
-            { "Hide", "Tired of someone? Hide them from their card, and nothing they send reaches you." },
-            { "A public target near", "A warning when a public order's target is in sight. Off until you turn it on, on the Public page." },
+            { "Public board", "Kill orders and a weekly leaderboard shared with your whole side, not only your guild.",
+              "Off until you turn it on in Settings, Public board. It never shows in chat." },
+            { "Public kill orders", "Pick Public when you post. Up to 50g from you and 10g from each backer, for 48 hours.",
+              "Only for someone who killed you or your guild in the past week." },
+            { "Public leaderboard", "This week's top players on your side, under Leaderboard, Public.",
+              "Every number is the player's own word." },
+            { "Hide", "Hide a player from their public order or leaderboard card, and you won't see what they send." },
+            { "Public target near", "A warning when a public order's target is close. Turn it on in Settings, Public board." },
         } },
         { "Changed", {
-            { "Ten seconds' grace", "No more horn in your ear while you lie dead writing your killer's name: no warning about someone in the first ten seconds after you add them." },
-        } },
-        { "Thanks", {
-            -- what he did, not how many have it: "takketeksten trenger ikke nevne hvor mange vi har ... det at han har hjulpet
-            -- addonen å vokse og gitt feedback og hypet opp" (the owner, 2026-12-01)
-            { "snupy", "You showed Grudgekeeper off from early on, got people excited about it and helped it grow, and your feedback has made it better. (twitch.tv/snupy)" },
+            { "Ten seconds' grace", "Add your killer to the Death Note while you're still dead, and no horn blares in your ear. Warnings about someone you just added wait ten seconds." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }
