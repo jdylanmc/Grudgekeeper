@@ -20,6 +20,36 @@ local alerted, shared = {}, {}             -- [order key] = GetTime() of the las
 local plates = {}                          -- nameplate units on screen
 local trackedAt = {}                       -- [key] = GetTime() of the last "Death Note: ... is near"
 
+-- Someone we just put on a kill order or in the Death Note warns only after a moment: "når man legger noen på kill
+-- order, la det gå typ.. 10 sekunder at least før det aktiverer varsler? irriterende om du ligger død og setter dem på
+-- death note elns og insta pinger spilleren" (the owner, 2026-12-01). It warned at once before - tracking someone in
+-- front of you gave the eye and nothing else at first ("og det lager ingen lyd", 2026-11-12) - and still warns, ten
+-- seconds on (GK.JustAdded). The eye comes at once.
+local JUST_ADDED = 10
+local addedAt = {}                         -- [key] = GetTime() we put them on a list; gone once looked at after
+
+local function Quiet(key)
+    local t = key and addedAt[key]
+    if not t then return false end
+    if GetTime() - t < JUST_ADDED then return true end
+    addedAt[key] = nil
+    return false
+end
+
+local function LookAgain()
+    for unit in pairs(plates) do GK.See(unit) end
+    GK.See("target")
+    GK.See("mouseover")
+end
+
+--- We just put them on a list (GK.Track, GK.PostOrder, GK.PublicPost): no warning about them for JUST_ADDED seconds,
+--- then whoever is in sight is looked at again, so one standing in front of you is warned of then.
+function GK.JustAdded(key)
+    if not key then return end
+    addedAt[key] = GetTime()
+    C_Timer.After(JUST_ADDED + 0.1, LookAgain)
+end
+
 function GK.SeenCount() return count end
 
 --- What we saw of someone lately, by GUID or key: { key, guid, c, r, rf, l, t, z } or nil.
@@ -335,12 +365,10 @@ function GK.Track(t)
     list[key] = e
     trackVersion = trackVersion + 1
     GK.Changed()
-    -- Whoever is in sight now is looked at again, so tracking someone in front of you warns at once, as
-    -- their coming into sight would. Only the plates were looked at again before, and the eye came with no
-    -- warning and no sound: "og det lager ingen lyd" (the owner, 2026-11-12).
-    for unit in pairs(plates) do GK.See(unit) end
-    GK.See("target")
-    GK.See("mouseover")
+    -- Whoever is in sight is looked at again ten seconds on, so tracking someone in front of you warns then, as their
+    -- coming into sight would: the eye alone, with no warning and no sound, was "og det lager ingen lyd" (the owner,
+    -- 2026-11-12), and at once was "irriterende om du ligger død og setter dem på death note" (2026-12-01).
+    GK.JustAdded(key)
     return true
 end
 
@@ -369,6 +397,7 @@ end
 --- ALERT_GAP, as a kill order's target. Not asked for in the settings: tracking them was the asking.
 local function TrackedNear(key, e, s)
     e.c, e.r, e.l = s.c or e.c, s.r or e.r, s.l or e.l
+    if Quiet(key) then return end                                -- just written in (GK.JustAdded)
     local now = GetTime()
     if trackedAt[key] and now - trackedAt[key] < ALERT_GAP then return end
     trackedAt[key] = now
@@ -384,6 +413,7 @@ end
 local publicAt = {}           -- [key] = GetTime() of the last "Public kill order: ... is near"
 local function PublicNear(key)
     if GK.WarnStyle("alertPublicNear") == "off" or not (GK.PublicActive and GK.PublicActive()) then return end
+    if Quiet(key) then return end                                -- our own public order, just posted
     local open = false
     for _, o in ipairs(GK.PublicOrdersOn and GK.PublicOrdersOn(key) or {}) do
         if not (GK.PublicHidden and GK.PublicHidden(o.poster)) then
@@ -492,7 +522,8 @@ local function Spotted(order, s)
         end
     end
     if loud and GK.WarnStyle("alertNear") ~= "off" then
-        if not alerted[order.key] or now - alerted[order.key] > ALERT_GAP then
+        -- not while the order is just posted by us (GK.JustAdded): its warning still speaks for them, so no Death Note's
+        if not Quiet(order.n) and (not alerted[order.key] or now - alerted[order.key] > ALERT_GAP) then
             alerted[order.key] = now
             GK.WarnAs("alertNear", ("%s is near!"):format(GK.Show(order.n)), true, nil, order.n, order.key)
         end

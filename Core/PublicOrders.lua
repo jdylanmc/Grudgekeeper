@@ -274,6 +274,7 @@ function GK.PublicPost(t, reward, why)
     local c = Tally(s.posted, me, now)
     c.dn = c.dn + 1
     SayOrder(o)
+    if GK.JustAdded then GK.JustAdded(o.n) end           -- no near warning about them for a moment (Sightings.lua)
     return o
 end
 
