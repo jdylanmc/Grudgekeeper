@@ -1688,7 +1688,7 @@ local function Help()
     print("  /grudge post  - write a kill order on your target (no enemy targeted: it asks who)")
     print("  /grudge letters  - read your letters")
     print("  /grudge test  - four sample letters, to see what they look like")
-    print("  /grudge news  - the patch notes of this version")
+    print("  /grudge news  - the patch notes of this version (or of one before it: /grudge news 1.15.0)")
     print("  /grudge arrange  - put the letter icon, the splash and the toasts where you want them")
     print("  /grudge spree  - show a sample spree splash and toast (or: spree fulfilled, spree tormentor, spree revenge, spree grudge)")
     print("  /grudge rank  - show a sample new-title splash and toast (or: rank nemesis, rank all)")
@@ -1713,6 +1713,17 @@ SlashCmdList.GRUDGEKEEPER = function(msg)
         GK.OpenLetters()
     elseif cmd == "test" then
         GK.SampleLetters()
+    elseif cmd:match("^news %d") then
+        -- one version's notes: "mulig å se de notesa in game kanskje?" (the owner, 2026-12-01)
+        local version = cmd:match("^news (%S+)")
+        if GK.PATCH_NOTES and GK.PATCH_NOTES[version] then
+            GK.OpenPatchNotes(version)
+        else
+            local have = {}
+            for v in pairs(GK.PATCH_NOTES or {}) do have[#have + 1] = v end
+            table.sort(have)
+            print(("%s: no patch notes for %s. There are: %s."):format(TAG, version, table.concat(have, ", ")))
+        end
     elseif cmd == "news" or cmd == "patch notes" or cmd == "patchnotes" then
         GK.OpenPatchNotes()
     elseif cmd == "arrange" or cmd == "notice" then
