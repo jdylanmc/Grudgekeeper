@@ -25,7 +25,7 @@ local SOON, LATER = 15 * 60, 3600       -- rule 6.5
 local AFTER_JOIN = 60
 local LOOK = 60                         -- how often we look whether ours changed
 local WEEK = 7 * 24 * 3600
--- At most this much more an hour (rule 6.4, where the amount is open). Picked 2026-12-01 for the owner to change:
+-- At most this much more an hour (rule 6.4), kept by the owner 2026-12-01 ("Keep 200/50"). Proposed because:
 -- 50 kills an hour is more than world PvP gives, and 200 points is 50 kills at 4.
 local GROW = { p = 200, k = 50, a = 100, d = 50 }
 local NUMS = { "p", "k", "a", "d" }

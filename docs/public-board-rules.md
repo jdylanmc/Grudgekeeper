@@ -1,7 +1,8 @@
 # Public board: the rules
 
 First draft, 2026-11-30. **Picked** means the owner chose it. **Draft** means the owner's first draft, to be talked
-through with Daniel. Nothing here is built yet. The numbers in brackets are the choices in #15.
+through with Daniel. Parts are built on the feat/public-board branch (#47); #13 says which. The numbers in brackets
+are the choices in #15.
 
 The design document has the reasoning, the mockups and the history:
 https://claude.ai/artifact/5N16NQfJMzpfFwP98Gy4n6. The work is tracked in #13. To change a rule, open a pull request
@@ -97,10 +98,10 @@ to this file.
 6.2 It shows each opted-in player's own points, kills, assists and deaths this week, ranked by points, under the line
     "For fun: every number here is the player's own word".
 6.3 No victims, zones, guilds or gold go on it.
-6.4 It is held to the guild's bounds: at most 9 points a kill and 5 an assist. Week numbers only grow, and at most a
-    set amount an hour. A row that breaks a bound is hidden for the rest of the week. The amount, in the code since
-    2026-12-01 for the owner to change: 200 points, 50 kills, 100 assists and 50 deaths an hour, counted from when the
-    row was first heard (a new row: from the week's start), with one hour's worth on top for a fight. **Draft**
+6.4 It is held to the guild's bounds: at most 9 points a kill and 5 an assist. Week numbers only grow, and at most
+    200 points, 50 kills, 100 assists and 50 deaths an hour, counted from when the row was first heard (a new row: from
+    the week's start), with one hour's worth on top for a fight. A row that breaks a bound is hidden for the rest of
+    the week. The amounts: **Picked** (2026-12-01). The rest: **Draft**
 6.5 A row is sent when it changes: at most every 15 minutes while it could make the top 100, otherwise hourly. A
     client keeps the top 100, its own row, and the rows it hides.
 6.6 Seen kills, confirmed by witnesses (3.3), can come later as a column.
