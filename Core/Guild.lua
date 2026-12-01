@@ -608,8 +608,8 @@ end
 --- was not there: a fulfilled order left the list of open ones for the closed ones folded under it, and
 --- unless its hunter told guild chat, a line in the news was all anyone else saw of it ("noen drepte en på
 --- kill order nå. men det er ikke egentlig mulig for meg, som ikke var med, å egentlig se det", the owner,
---- 2026-11-14). The day counts from when the kill was made (GK.KilledAt): its killedAt where anyone told us, else
---- doneAt, which is the kill where we heard its F and when we came to hear of it where we did not (o.late,
+--- 2026-11-14). The day counts from when the kill was made (GK.KilledAt): killedAt if anyone told us, else doneAt,
+--- which is the kill's time if we heard its F, or when we heard the order was closed if we did not (o.late,
 --- ApplyOrder). So a kill from last week heard today is not news of today, and Done lists and orders it by when it
 --- happened (Daniel, 2026-12-01). within: seconds back in place of the day, for the ledger's Done (Window.lua),
 --- which goes back a week.
