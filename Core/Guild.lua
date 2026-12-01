@@ -607,11 +607,12 @@ end
 --- unless its hunter told guild chat, a line in the news was all anyone else saw of it ("noen drepte en på
 --- kill order nå. men det er ikke egentlig mulig for meg, som ikke var med, å egentlig se det", the owner,
 --- 2026-11-14). The day counts from doneAt, which is when the kill was made where we heard its F, and
---- when we came to hear of it where we did not (o.late, ApplyOrder).
-function GK.FulfilledLately(max)
+--- when we came to hear of it where we did not (o.late, ApplyOrder). within: seconds back in place of the day,
+--- for the ledger's Done (Window.lua), which goes back a week.
+function GK.FulfilledLately(max, within)
     local list, now = {}, time()
     for _, o in pairs(GK.Store().orders) do
-        if (o.state == "d" or o.state == "p") and o.doneBy and now - (o.doneAt or 0) < LATELY then
+        if (o.state == "d" or o.state == "p") and o.doneBy and now - (o.doneAt or 0) < (within or LATELY) then
             list[#list + 1] = o
         end
     end
