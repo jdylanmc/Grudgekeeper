@@ -487,6 +487,8 @@ local PATCH_NOTES = {
         } },
         { "Changed", {
             { "Ten seconds' grace", "Add your killer to the Death Note while you're still dead, and no horn blares in your ear. Warnings about someone you just added wait ten seconds." },
+            { "Empty pages", "An empty page is a ledger waiting for names, and says how long it has been quiet.",
+              "Beside an empty News or Karma: the guild's kills, deaths and kill orders this week." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }

@@ -2905,7 +2905,63 @@ test("ledger: the News is Guild and Mine, Mine your lines alone, and Only mine i
     table.remove(feed, 2)
     local none, why = news.items()
     eq(#none, 0, "Mine with none of yours")
-    eq(why, "Nothing of yours yet. Your kills, deaths and kill orders show up here.")
+    eq(why, "Nothing of yours in the last minute. That is as far back as the News goes.", "how far back it looked")
+    for i = #feed, 1, -1 do feed[i] = nil end
+    eq(select(2, news.items()), "Nothing of yours yet. Your kills, deaths and kill orders show up here as they happen.",
+        "nothing in the News at all")
+end)
+
+-- An empty page says how long it has been quiet (the owner, 2026-12-01: "noe tekst som sier at det ikke har skjedd
+-- noe her siste X timene"). Fails without it: the News's Mine said "Nothing of yours yet" whatever the News held, and
+-- an empty Kill orders named no last order.
+test("ledger: an empty page says how long: the News's Mine how far back, Kill orders the last one", function()
+    local GK = bootLedger()
+    local news = page(GK, "News")
+    local feed = GK.Store().feed
+    feed[1] = { t = time() - 60, who = KARI, kind = "D", n = "Foe One", c = "ROGUE" }
+    feed[2] = { t = time() - 3 * 86400 - 60, who = EDVARD, kind = "D", n = "Foe Two", c = "MAGE" }
+    news.setView("mine")
+    local tail = ". That is as far back as the News goes."
+    eq(select(2, news.items()), "Nothing of yours in the last 3 days" .. tail)
+    feed[2].t = time() - 5 * 3600 - 60
+    eq(select(2, news.items()), "Nothing of yours in the last 5 hours" .. tail, "hours, rounded down")
+    feed[2].t = time() - 90 * 60
+    eq(select(2, news.items()), "Nothing of yours in the last hour" .. tail)
+    feed[2].t = time() - 12 * 60 - 5
+    eq(select(2, news.items()), "Nothing of yours in the last 12 minutes" .. tail)
+    news.setView("guild")
+    -- Kill orders, Guild and Mine: none heard of, then the last one posted, then the last one got
+    local orders = page(GK, "Kill orders")
+    orders.setView("guild")
+    eq(select(2, orders.items()), "No open kill orders. Post one with the button at the top, or right-click an enemy player.")
+    orders.setView("mine")
+    eq(select(2, orders.items()), "None of yours open. Post one with the button at the top, or put gold on one under Guild.")
+    local store = GK.Store().orders
+    store.old = { key = "old", n = "Zen Loren", state = "e", t = time() - 4 * 86400, by = ME }
+    eq(select(2, orders.items()), "None of yours open. Your last, on Zen Loren, was posted 3 days ago.")
+    store.got = { key = "got", n = "Pølse Hans", state = "d", t = time() - 2 * 86400, by = KARI, doneBy = EDVARD,
+        doneAt = time() - 86400 }
+    eq(select(2, orders.items()), "None of yours open. Your last, on Zen Loren, was posted 3 days ago.",
+        "Mine: Kari's order is not yours")
+    orders.setView("guild")
+    eq(select(2, orders.items()), "No open kill orders. The last one, on Pølse Hans, was got by Edvard 3 days ago.",
+        "the latest posted, and who got it")
+    store.got.doneBy = ME
+    eq(select(2, orders.items()), "No open kill orders. The last one, on Pølse Hans, was got by you 3 days ago.")
+end)
+
+-- The week the quiet page counts from (Window.lua, GuildWeek): a week before the next reset, or where the weeks
+-- counted from 1970 start where the client can't say
+test("the week starts a week before the next reset", function()
+    local GK = bootLedger()
+    local saved = _G.C_DateAndTime
+    _G.C_DateAndTime = { GetSecondsUntilWeeklyReset = function() return 3600 end }
+    local now = time()
+    local start = GK.WeekStart()
+    assert(math.abs(start - (now + 3600 - 7 * 86400)) <= 1, "a week before the reset: " .. tostring(start))
+    _G.C_DateAndTime = nil
+    eq(GK.WeekStart() % (7 * 86400), 0, "no reset known: the start of the week counted from 1970")
+    _G.C_DateAndTime = saved
 end)
 
 -- fails without #16: the links were All*|Bounties|Mine

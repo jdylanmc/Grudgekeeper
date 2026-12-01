@@ -10,6 +10,7 @@
 - **A public target near.** A warning when the target of a public order is in sight, with your kill order sound. Off until you turn it on, on the Public page.
 - **Who sees what.** While the board is on, each page says who sees it, after its title: GUILD ONLY, PUBLIC or ONLY YOU. Kill orders' Mine lists your public orders under your guild's, each marked PUBLIC.
 - **Ten seconds' grace.** Lying dead and writing your killer into the Death Note no longer blows the horn in your ear. For the first ten seconds after you put someone in your Death Note or on a kill order, there is no warning about them. The eye over their nameplate comes at once.
+- **Empty pages say something.** An empty list is drawn as an empty ledger: what is missing on its first line, a line or two under it, and ruled lines on down the page. It says how long it has been: the News's Mine says how far back it looked, and Kill orders with none open names the last one and when it was got or posted. Beside an empty News or Karma, the right page has a line from the Grudgekeeper and the guild's week: kills, deaths and kill orders got since the weekly reset.
 - **Older patch notes.** `/grudge news 1.15.0` opens the notes of an earlier version; `/grudge news` still opens this one's.
 
 ## 1.15.0

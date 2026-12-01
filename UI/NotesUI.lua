@@ -308,10 +308,10 @@ end
 -- shame er blacklist og kudos er ros til spillere vi møter", the owner, 2026-11-16).
 local PAGE_WORD = { watch = "Shame", kudos = "Kudos" }
 local EMPTY = {
-    watch = "Nobody is on your Shame list. It is for players to be careful with - a ninja looter, a scammer. "
-        .. "Use Put someone on Shame, at the top of this page - someone who just left your group is on its list.",
-    kudos = "Nobody has kudos yet. Use Give someone kudos, at the top of this page, or right-click a good "
-        .. "player and pick Give kudos.",
+    -- the first sentence on the empty page's first line, the rest in small type under it (Window.lua, EmptyLedger)
+    watch = "Nobody is on your Shame list. It is for players to be careful with: a ninja looter, a scammer. "
+        .. "Put someone on it with the button at the top.",
+    kudos = "Nobody has kudos yet. Give someone kudos with the button at the top, or right-click a good player.",
 }
 
 -- each list page's own action, at the top of the page: it opens the who-picker (Pick.lua)
