@@ -134,6 +134,19 @@ function GK.PublicHide(name, on)
     list[key] = time()
 end
 
+--- The hidden players, the one hidden last first (Settings, Public: Hidden players): { who, t }.
+function GK.PublicHiddenList()
+    local out = {}
+    for who, t in pairs(GK.db and GK.db.publicHidden or {}) do
+        out[#out + 1] = { who = who, t = type(t) == "number" and t or 0 }
+    end
+    table.sort(out, function(a, b)
+        if a.t ~= b.t then return a.t > b.t end
+        return a.who < b.who
+    end)
+    return out
+end
+
 -- ---------------------------------------------------------------------------
 -- The channel
 -- ---------------------------------------------------------------------------

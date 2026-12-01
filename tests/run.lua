@@ -6373,6 +6373,44 @@ end, {
     { "the cap", "if n >= MAX_HIDDEN and oldestKey then list[oldestKey] = nil end", "" },
 })
 
+controlled("public: the hidden players listed for Settings, the one hidden last first, and gone when shown again", function()
+    local GK = boardOn()
+    GK.PublicHide(EDVARD)                -- first, and first by name too: the order is the time's, not the names'
+    W.advance(60)
+    GK.PublicHide(KARI)
+    GK.PublicHide(GAERD)                 -- the same second as Kari: by name
+    local list = GK.PublicHiddenList()
+    eq(#list, 3)
+    eq(list[1].who, GAERD, "hidden last, and before Kari by name")
+    eq(list[2].who, KARI, "...the same second")
+    eq(list[3].who, EDVARD, "hidden first, last")
+    eq(list[3].t, W.base + 1, "when")
+    GK.PublicHide(KARI, false)
+    eq(#GK.PublicHiddenList(), 2, "shown again: off the list")
+end, {
+    { "newest first", "        if a.t ~= b.t then return a.t > b.t end", "" },
+})
+
+-- The Public page's list of them (rule 5.5): its row, what it lists, Unhide, and a search for it.
+test("settings: the Public page lists the hidden players with Unhide, and a search for hidden finds it", function()
+    local GK, chapters = bootSettings()
+    local row, at
+    for ci, ch in ipairs(chapters) do
+        for ri, r in ipairs(ch.rows) do
+            if r.kind == "hidden" then row, at = r, { ci, ri, ch.name } end
+        end
+    end
+    assert(row, "no hidden players on the settings")
+    eq(at[3], "Public", "on the Public page")
+    eq(#row.list(), 0)
+    GK.PublicHide(KARI)
+    eq(row.list()[1].who, KARI)
+    row.unhide(KARI)
+    eq(GK.PublicHidden(KARI), false, "Unhide shows them again")
+    local hit = GK.SearchSettings("hidden players", chapters)[1]
+    assert(hit and hit.chapter == at[1] and hit.row == at[2], "a search finds the row")
+end)
+
 controlled("public: a sender over 10 a minute is not heard again this session", function()
     local GK = boardOn()
     local heard = 0

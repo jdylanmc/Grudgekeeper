@@ -274,6 +274,22 @@ local function BoardSays()
     return st.joined and "On" or "Joining", false
 end
 
+--- The players Hide put off the public board (rule 5.5; the design's "Hidden players: the list Hide this player
+--- fills, with Unhide"), a page of them at a time, the one hidden last first. Shown with the board off too: they stay
+--- hidden, and Unhide is how they come back.
+local HIDDEN_SHOWN, HIDDEN_TOP, HIDDEN_LINE, HIDDEN_FOOT = 6, 46, 26, 30
+local function HiddenRow()
+    return { kind = "hidden", label = "Hidden players", shown = HIDDEN_SHOWN,
+        height = HIDDEN_TOP + HIDDEN_SHOWN * HIDDEN_LINE + HIDDEN_FOOT,
+        help = "Nothing they send is read. Unhide shows them again.",
+        empty = "Nobody. The Hide button on a stranger's public kill order or leaderboard card puts them here.",
+        list = function() return GK.PublicHiddenList and GK.PublicHiddenList() or {} end,
+        unhide = function(who)
+            GK.PublicHide(who, false)
+            GK.Changed()
+        end }
+end
+
 --- A setting of Sharing that sharing Nothing turns off: unticked, grey and kept for when it is on again.
 local function Shared(check)
     function check.enabled() return GK.Mode() ~= "private" end
@@ -466,6 +482,7 @@ function GK.SettingsChapters()
                   GK.Changed()
               end }),
             Fact("Status", BoardSays),
+            HiddenRow(),
             Ruled(),
             Note("What goes out, under your name: your public orders, the gold you put on others', your claims and "
                 .. "your score this week. Never a kill or death one by one, your notes or where you are."),
@@ -601,7 +618,8 @@ function GK.SearchSettings(text, chapters)
             elseif r.kind == "pair" then
                 hit(ci, ri, r.left.label, r.left)
                 hit(ci, ri, r.right.label, r.right)
-            elseif r.label and r.label ~= "" and (r.kind == "check" or r.kind == "line" or r.kind == "fact") then
+            elseif r.label and r.label ~= "" and (r.kind == "check" or r.kind == "line" or r.kind == "fact"
+                    or r.kind == "hidden") then
                 hit(ci, ri, r.label, r)
             end
         end
@@ -903,8 +921,105 @@ local function SectionRow(parent, y, r)
     return f, height
 end
 
+--- The hidden players: its label and how many, its help, then a page of names, each with when and Unhide, and under
+--- them Previous and Next where there are more than a page holds.
+local function HiddenPlayersRow(parent, y, r)
+    local height = GK.SettingsRowHeight(r)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(PAGE_W, height)
+    f:SetPoint("TOPLEFT", 0, -y)
+    f.label = Words(f, 13, GOLD)
+    f.label:SetPoint("TOPLEFT", TEXT_X, -12)
+    f.label:SetText(r.label)
+    f.count = Words(f, 13, WHITE)
+    f.count:SetPoint("TOPLEFT", 222, -12)                 -- where a fact's value stands
+    f.help = Words(f, 11, QUIET)
+    f.help:SetPoint("TOPLEFT", TEXT_X, -30)
+    f.help:SetWidth(PAGE_W - 2 * TEXT_X)
+    f.help:SetText(r.help)
+    f.empty = Words(f, 12, QUIET)
+    f.empty:SetPoint("TOPLEFT", TEXT_X, -(HIDDEN_TOP + 6))
+    f.empty:SetWidth(PAGE_W - 2 * TEXT_X)
+    f.empty:SetWordWrap(true)
+    f.empty:SetText(r.empty)
+    f.page = 1
+    f.lines = {}
+    for i = 1, r.shown do
+        local line = CreateFrame("Frame", nil, f)
+        line:SetSize(PAGE_W, HIDDEN_LINE)
+        line:SetPoint("TOPLEFT", 0, -(HIDDEN_TOP + (i - 1) * HIDDEN_LINE))
+        if i % 2 == 1 then
+            local stripe = line:CreateTexture(nil, "BACKGROUND")
+            stripe:SetAllPoints()
+            stripe:SetColorTexture(1, 1, 1, 0.035)
+        end
+        line.name = Words(line, 13, WHITE)
+        line.name:SetPoint("LEFT", TEXT_X, 0)
+        line.name:SetWidth(240)
+        line.when = Words(line, 11, QUIET)
+        line.when:SetPoint("LEFT", 260, 0)
+        line.when:SetWidth(180)
+        line.unhide = CreateFrame("Button", nil, line, GK.BUTTON)
+        line.unhide:SetSize(90, 22)
+        line.unhide:SetPoint("RIGHT", -6, 0)
+        line.unhide:SetText("Unhide")
+        line.unhide:SetScript("OnClick", function(self)
+            if self.who then r.unhide(self.who) end
+            RefreshPage()
+        end)
+        f.lines[i] = line
+    end
+    f.where = Words(f, 11, QUIET)
+    f.where:SetPoint("BOTTOMLEFT", TEXT_X, 10)
+    f.next = CreateFrame("Button", nil, f, GK.BUTTON)
+    f.next:SetSize(80, 22)
+    f.next:SetPoint("BOTTOMRIGHT", -6, 4)
+    f.next:SetText("Next")
+    f.next:SetScript("OnClick", function()
+        f.page = f.page + 1
+        f:Refresh()
+    end)
+    f.prev = CreateFrame("Button", nil, f, GK.BUTTON)
+    f.prev:SetSize(80, 22)
+    f.prev:SetPoint("RIGHT", f.next, "LEFT", -6, 0)
+    f.prev:SetText("Previous")
+    f.prev:SetScript("OnClick", function()
+        f.page = f.page - 1
+        f:Refresh()
+    end)
+    function f:Refresh()
+        local list = r.list()
+        local last = math.max(1, math.ceil(#list / r.shown))
+        self.page = math.max(1, math.min(self.page, last))   -- one unhidden off the last page: the page before it
+        self.count:SetText(#list > 0 and tostring(#list) or "None")
+        local c = #list > 0 and WHITE or QUIET
+        self.count:SetTextColor(c[1], c[2], c[3])
+        self.empty:SetShown(#list == 0)
+        local from = (self.page - 1) * r.shown
+        for i, line in ipairs(self.lines) do
+            local h = list[from + i]
+            line:SetShown(h ~= nil)
+            line.unhide.who = h and h.who or nil
+            if h then
+                line.name:SetText(h.who)
+                line.when:SetText(h.t > 0 and GK.Ago and ("Hidden " .. GK.Ago(h.t)) or "")
+            end
+        end
+        local paged = #list > r.shown
+        self.where:SetShown(paged)
+        self.prev:SetShown(paged)
+        self.next:SetShown(paged)
+        if paged then
+            self.where:SetText(("%d-%d of %d"):format(from + 1, math.min(from + r.shown, #list), #list))
+            self.prev:SetEnabled(self.page > 1)
+            self.next:SetEnabled(self.page < last)
+        end
+    end
+    return f, height
+end
+
 local ROW = { check = CheckRow, line = LineRow, columns = ColumnsRow, rule = RuleRow, head = SectionRow,
-    choice = ChoiceRow, fact = FactRow, note = NoteRow, pair = PairRow }
+    choice = ChoiceRow, fact = FactRow, note = NoteRow, pair = PairRow, hidden = HiddenPlayersRow }
 
 --- A chapter's page, made the first time it is turned to: its rows under one another, every other one of
 --- a table's shaded.

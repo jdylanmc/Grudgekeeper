@@ -88,7 +88,8 @@ to this file.
 5.4 A lie no honest client can make hides the sender: a wrong seal or proof, or a broken level or score bound. A
     guildie's client that catches one hides the sender for the whole guild, at most 5 a day from one guildie. The
     hiding rests on a GUID that stays the same, check (h).
-5.5 Hide this player drops everything from that player before it is read. It holds up to 200 names.
+5.5 Hide this player drops everything from that player before it is read. It holds up to 200 names. Settings,
+    Public lists them, the one hidden last first, each with Unhide.
 5.6 Trust you earn is never sent. Your client remembers players whose claims matched what you or your guild saw:
     200 names, for 30 days.
 
