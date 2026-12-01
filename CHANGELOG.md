@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **Empty pages say something.** An empty list is drawn as an empty ledger: what is missing on its first line, a line or two under it, and ruled lines on down the page. It says how long it has been: the News's Mine says how far back it looked, and Kill orders with none open names the last one and when it was got or posted. Beside an empty News or Karma, the right page has a line from the Grudgekeeper and the guild's week: kills, deaths and kill orders got since the weekly reset.
-
 ## 1.15.0
 
 - **Thank you, Snupy.** Snupy (twitch.tv/snupy) showed Grudgekeeper off on Twitch from early on, got people excited about it and helped it grow, and his feedback has made it better. A grudge kept is a grudge shared, and so is a thank you.
@@ -24,6 +20,7 @@
 - **The targeting warning is marked as in beta.** "A Death Note enemy targets me" under Settings, Warnings carries a BETA tag, and its help starts with "In beta.": it rests on an enemy's nameplate, which has not been seen working in the game yet.
 - **A renamed character keeps its score.** After a rename Grudgekeeper started the character from zero and kept listing the old name as another player. Now it knows the character by its GUID, which a rename keeps: at the first login under the new name, the old score, grudges and Death Note come along, added to whatever the new name has earned since, and the old name is gone from your own lists, also when a guildie passes it back. A character renamed before this version can bring its old name over with `/grudge renamed Old Name`, if the old name played on 1.14.0 or later: it says what it will bring over, and the same command again within a minute goes ahead. The log of your kills and your letters stay behind, and guildies see the old name until it goes stale. Reported by Ozzarious.
 - **Post a kill order finds the orders already up.** They are listed at the top, under your target, with their seal and gold, so you add to one rather than post it twice. A part of a name is no longer a row of its own: typing "pøl" could show a row "Pøl" wearing the gold on Pølse Hans. Only a whole name, first name and surname, is offered as you wrote it, and whoever's name has what you typed in it shows as before. The same goes for the Death Note, Shame and Kudos.
+- **Empty pages say something.** An empty list is drawn as an empty ledger: what is missing on its first line, a line or two under it, and ruled lines on down the page. It says how long it has been: the News's Mine says how far back it looked, and Kill orders with none open names the last one and when it was got or posted. Beside an empty News or Karma, the right page has a line from the Grudgekeeper and the guild's week: kills, deaths and kill orders got since the weekly reset.
 - **Coming next: the public board.** Your grudges are about to go beyond your guild: kill orders and a weekly leaderboard shared with players on your side, off until you turn it on. It is being tested now, and comes in the next version.
 
 ## 1.14.0
