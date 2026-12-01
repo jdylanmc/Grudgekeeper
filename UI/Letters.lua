@@ -470,11 +470,8 @@ local PATCH_NOTES = {
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
     -- "jeg vil også ha en artig patch notes, i tillegg til å takke twitch.tv/snupy for hans hjelp og tilbakemeldinger"
     -- (the owner, 2026-12-01), the words as approved in the preview. The day is the tag's to set.
-    ["1.16.0"] = { "December 2026",
-    -- first, in its frame: "thanks kan stå øverst!"; what he did, not how many have it: "takketeksten trenger ikke nevne
-    -- hvor mange vi har ... det at han har hjulpet addonen å vokse og gitt feedback og hypet opp" (the owner, 2026-12-01)
-    thanks = { "Thank you, snupy", "You showed Grudgekeeper off from early on, got people excited about it and helped it grow, and your feedback has made it better. (twitch.tv/snupy)" },
-    {
+    -- (the thank you to snupy went to 1.15.0, which ships first: "putt takken i .15 kanskje", the owner, 2026-12-01)
+    ["1.16.0"] = { "December 2026", {
         { "New", {
             { "Public board", "Kill orders and a weekly leaderboard shared with your whole side, not only your guild.",
               "Off until you turn it on in Settings, Public board. It never shows in chat." },

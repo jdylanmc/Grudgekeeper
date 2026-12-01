@@ -2,7 +2,6 @@
 
 ## 1.16.0
 
-- **Thank you, snupy.** snupy (twitch.tv/snupy) showed Grudgekeeper off from early on, got people excited about it and helped it grow, and his feedback has made it better. A grudge kept is a grudge shared, and so is a thank you.
 - **The public board.** Your grudges no longer stop at your guild. Turn it on under Settings, Public board, and you share kill orders and a weekly leaderboard with players on your side outside your guild. It is off until you turn it on, nothing goes out before, and it talks over a hidden channel you never see in chat.
 - **Public kill orders.** Pick Public at the bottom of Post a kill order, and everyone on your side with the board on sees it under Kill orders, Public. Only someone who killed you or your guild in the last week can go up, with up to 50g from you and up to 10g from each of ten backers, for 48 hours. Somebody spawn-camping the flight master? Now the whole side can be paid to object.
 - **Claims and paying.** The first killing blow on the target claims the order. Everyone who put gold on it gets a letter, and what you owe waits on the mailbox's card, paid by mail or in a trade. It is a stranger's word, so you decide: Mark as paid, or I won't pay, which is kept as a dispute and stops nobody.
