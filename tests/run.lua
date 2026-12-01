@@ -4874,7 +4874,7 @@ test("settings: the Public page's switch joins and leaves the board, Nothing loc
     row.set(true)
     eq(GK.db.publicBoard, true)
     eq(W.joins[1], "GKBounty", "in the board's channel")
-    eq(status.value(), "Joining")
+    eq(status.value(), "Connecting")
     W.advance(1)
     eq(status.value(), "On")
     GK.db.mode = "private"

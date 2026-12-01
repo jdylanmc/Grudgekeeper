@@ -271,7 +271,7 @@ local function BoardSays()
     local st = GK.PublicStatus()
     if st.off then return "Off for now: the other side could hear it", true end
     if st.gaveUp then return "Off for now: its chat channel is locked", true end
-    return st.joined and "On" or "Joining", false
+    return st.joined and "On" or "Connecting", false
 end
 
 --- The players Hide put off the public board (rule 5.5; the design's "Hidden players: the list Hide this player
@@ -282,8 +282,9 @@ local HIDDEN_SHOWN, HIDDEN_TOP, HIDDEN_LINE, HIDDEN_FOOT = 5, 46, 26, 30
 local function HiddenRow()
     return { kind = "hidden", label = "Hidden players", shown = HIDDEN_SHOWN,
         height = HIDDEN_TOP + HIDDEN_SHOWN * HIDDEN_LINE + HIDDEN_FOOT,
-        help = "Nothing they send is read. Unhide shows them again.",
-        empty = "Nobody. The Hide button on a stranger's public kill order or leaderboard card puts them here.",
+        -- in plain words, and no "None": "hva betyr hidden players none?" (the owner, 2026-12-01)
+        help = "You don't see their public orders or their score.",
+        empty = "To stop seeing a player, click Hide on their public order or leaderboard card.",
         list = function() return GK.PublicHiddenList and GK.PublicHiddenList() or {} end,
         unhide = function(who)
             GK.PublicHide(who, false)
@@ -329,7 +330,7 @@ end
 --- guild row's sound (the design's "using the same sound"). Locked, grey and Off while the board is off.
 local function PublicNearRow()
     local row = WarnRow("alertPublicNear", "A public kill order target is near", nil,
-        "The sound of A kill order target is near, at most once in ten minutes for each.")
+        "Plays your kill order warning's sound, at most every ten minutes for each player.")
     row.parts[1].x = 330                 -- no sound column here, and the label is longer than Warnings' longest
     local cell = row.parts[1].cell
     function cell.enabled() return GK.db.publicBoard == true end
@@ -488,8 +489,7 @@ function GK.SettingsChapters()
           intro = "Kill orders and a weekly leaderboard with players on your side outside the guild.",
           rows = {
             Shared({ kind = "check", key = "publicBoard", label = "Public board",
-              help = "Post and back kill orders, and be on the public leaderboard, with players on your side outside "
-                  .. "the guild.",
+              help = "Share kill orders and your weekly score with players outside your guild.",
               get = function() return GK.db.publicBoard == true end,
               set = function(on)
                   if GK.SetPublicBoard then GK.SetPublicBoard(on) else GK.db.publicBoard = on or nil end
@@ -499,10 +499,11 @@ function GK.SettingsChapters()
             PublicNearRow(),
             HiddenRow(),
             Ruled(),
-            Note("What goes out, under your name: your public orders, the gold you put on others', your claims and "
-                .. "your score this week. Never a kill or death one by one, your notes or where you are."),
-            Note("Grudgekeeper joins a hidden chat channel only while this is on. What you share: Nothing turns it "
-                .. "off too."),
+            -- "mye tekst som ikke gir mening? ... dårlig skrevet" (the owner, 2026-12-01): what goes out, then how
+            Note("Shared under your name: your public orders, gold you put on others' orders, your claims and this "
+                .. "week's score. Never where you are, and never your notes."),
+            Note("It works through a hidden chat channel, joined only while this is on. Setting What you share to "
+                .. "Nothing turns it off too."),
           } },
         -- In the game's eight boxes are three pages (2026-11-24): "sidebar items under general burde ha bedre navn. i
         -- hvert fall 'in the game'" (the owner). The right-click menu has a box a line.
@@ -948,15 +949,10 @@ local function HiddenPlayersRow(parent, y, r)
     f.label:SetText(r.label)
     f.count = Words(f, 13, WHITE)
     f.count:SetPoint("TOPLEFT", 222, -12)                 -- where a fact's value stands
+    -- under the label: what hiding does, or with nobody hidden how one hides someone
     f.help = Words(f, 11, QUIET)
     f.help:SetPoint("TOPLEFT", TEXT_X, -30)
     f.help:SetWidth(PAGE_W - 2 * TEXT_X)
-    f.help:SetText(r.help)
-    f.empty = Words(f, 12, QUIET)
-    f.empty:SetPoint("TOPLEFT", TEXT_X, -(HIDDEN_TOP + 6))
-    f.empty:SetWidth(PAGE_W - 2 * TEXT_X)
-    f.empty:SetWordWrap(true)
-    f.empty:SetText(r.empty)
     f.page = 1
     f.lines = {}
     for i = 1, r.shown do
@@ -1006,10 +1002,8 @@ local function HiddenPlayersRow(parent, y, r)
         local list = r.list()
         local last = math.max(1, math.ceil(#list / r.shown))
         self.page = math.max(1, math.min(self.page, last))   -- one unhidden off the last page: the page before it
-        self.count:SetText(#list > 0 and tostring(#list) or "None")
-        local c = #list > 0 and WHITE or QUIET
-        self.count:SetTextColor(c[1], c[2], c[3])
-        self.empty:SetShown(#list == 0)
+        self.count:SetText(#list > 0 and tostring(#list) or "")
+        self.help:SetText(#list > 0 and r.help or r.empty)
         local from = (self.page - 1) * r.shown
         for i, line in ipairs(self.lines) do
             local h = list[from + i]
