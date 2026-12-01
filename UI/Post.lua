@@ -369,26 +369,53 @@ local function Build(parent)
     frame.seal = GK.FrameButton(frame, "Seal it", 140, Seal)
     frame.seal:SetPoint("BOTTOMRIGHT", -16, 14)
     -- Guild or Public, beside the seal, only while the public board is on (rule 2.1). Public stays a choice where a
-    -- target can't go on it: the sheet then says why, and the seal waits (rule 2.2).
-    frame.side = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
-    frame.side:SetWidth(110)
-    frame.side:SetPoint("BOTTOMLEFT", 16, 14)
-    frame.side:SetupMenu(function(_, root)
-        root:CreateRadio("Guild", function() return postTo == "guild" end, function()
-            postTo = "guild"
-            Dress(target)
-        end)
-        local public = root:CreateRadio("Public", function() return postTo == "public" end, function()
-            postTo = "public"
-            Dress(target)
-        end)
-        if public and public.SetTooltip then
-            public:SetTooltip(function(tooltip)
-                tooltip:SetText("Public")
-                tooltip:AddLine("Players on your side outside the guild see it, with your name.", 1, 1, 1, true)
-            end)
+    -- target can't go on it: the sheet then says why, and the seal waits (rule 2.2). Two ink tabs, as the ledger's views
+    -- (Window.lua, BuildList: the chosen one in blood with a line under it): the game's bronze dropdown stood here first,
+    -- over the picker's Close, and "post a kill order dropdownen er ikke så bra" (the owner, 2026-12-01).
+    frame.side = CreateFrame("Frame", nil, frame)
+    frame.side:SetSize(140, 22)
+    frame.side:SetPoint("BOTTOMLEFT", 18, 14)
+    local SIDE_SAYS = { guild = "Only your guild sees it.",
+        public = "Players on your side outside the guild see it, with your name." }
+    local function SideTab(word, value)
+        local b = CreateFrame("Button", nil, frame.side)
+        b:SetHeight(18)
+        b.text = b:CreateFontString(nil, "ARTWORK")
+        b.text:SetPoint("LEFT", 1, 1)
+        b.mark = b:CreateTexture(nil, "ARTWORK")
+        GK.Paint(b.mark, "blood", 0.9)
+        b.mark:SetHeight(2)
+        b.mark:SetPoint("BOTTOMLEFT", 0, -3)
+        b.mark:SetPoint("BOTTOMRIGHT", 0, -3)
+        function b:Set(on)
+            self.on = on and true or false
+            Ink(self.text, self.on and BLOOD or FADED, TEXT_FONT, 12)
+            self.text:SetText(word)
+            self.mark:SetShown(self.on)
+            self:SetWidth(math.ceil(self.text:GetStringWidth() or 40) + 2)
         end
-    end)
+        b:SetScript("OnClick", function()
+            if postTo == value then return end
+            postTo = value
+            Dress(target)
+        end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(word:sub(1, 1) .. word:sub(2):lower(), 1, 1, 1)
+            GameTooltip:AddLine(SIDE_SAYS[value], nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return b
+    end
+    frame.side.guild = SideTab("GUILD", "guild")
+    frame.side.guild:SetPoint("LEFT", 0, 0)
+    frame.side.public = SideTab("PUBLIC", "public")
+    frame.side.public:SetPoint("LEFT", frame.side.guild, "RIGHT", 16, 0)
+    function frame.side:Set(value)
+        self.guild:Set(value ~= "public")
+        self.public:Set(value == "public")
+    end
     -- the why on the public board: one of three, where the guild's words stand (rule 2.5)
     frame.why = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
     frame.why:SetWidth(W - 2 * L.whyIn)
@@ -563,7 +590,7 @@ Dress = function(t)
     frame.tnote:SetShown(not order)
     if postTo == "public" and not PublicOn() then postTo = "guild" end
     frame.side:SetShown(order and PublicOn())
-    frame.side:OverrideText(postTo == "public" and "Public" or "Guild")
+    frame.side:Set(postTo)
     frame.why:Hide()
     frame.seal:SetEnabled(true)
     if not order then
