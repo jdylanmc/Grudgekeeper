@@ -289,7 +289,7 @@ end
 -- of its own. Someone who skipped a release gets each letter they missed, oldest first: 1.5.0's came the
 -- same day as 1.4.0's (the owner, 2026-11-12: "må vel ha enda en what's new da"). The next one: its id at
 -- the end of NEWS, and its words in NEWS_WORDS.
-local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0" }
+local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0" }
 local LATEST = NEWS[#NEWS]
 
 -- Each letter in his voice: two short paragraphs with air between and no numbers, and a button to where
@@ -353,6 +353,12 @@ local NEWS_WORDS = {
         "",
         "The patch notes say what is new.",
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.15.0") end },
+    -- the public board's own version: "burde vi dele opp kanskje? .15 med fixes og .16 med public?" (the owner, 2026-12-01)
+    ["1.16.0"] = { "Patch notes", {
+        "A new version of Grudgekeeper is here: the public board, where your grudges go beyond your guild.",
+        "",
+        "The patch notes say what is new.",
+    }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.16.0") end },
 }
 
 --- The news letters not seen yet, oldest first: all of them when none was, those after the one seen last,
@@ -453,8 +459,27 @@ local PATCH_NOTES = {
             { "The public board", "Kill orders and a weekly leaderboard shared with players on your side, not only your guild. Being tested now, and off until you turn it on." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
+    -- "jeg vil også ha en artig patch notes, i tillegg til å takke twitch.tv/snupy for hans hjelp og tilbakemeldinger"
+    -- (the owner, 2026-12-01). The day is the tag's to set.
+    ["1.16.0"] = { "December 2026", {
+        { "New", {
+            { "Public board", "Your grudges no longer stop at your guild. Turn it on under Settings, Public board, to share kill orders and a weekly leaderboard with players on your side.",
+              "Off until you turn it on. Nothing goes out before, and it never shows in chat." },
+            { "Public kill orders", "Pick Public at the bottom of Post a kill order. Up to 50g from you and 10g from each backer, for 48 hours.",
+              "Only someone who killed you or your guild in the last week can go up." },
+            { "Public leaderboard", "The week's best on your side, under Leaderboard, Public. Every number is the player's own word." },
+            { "Hide", "Tired of someone? Hide them from their card, and nothing they send reaches you." },
+            { "A public target near", "A warning when a public order's target is in sight. Off until you turn it on, on the Public page." },
+        } },
+        { "Changed", {
+            { "Ten seconds' grace", "No more horn in your ear while you lie dead writing your killer's name: no warning about someone in the first ten seconds after you add them." },
+        } },
+        { "Thanks", {
+            { "snupy", "Thank you, snupy (twitch.tv/snupy), for your help and feedback since we were a hundred. We're nearly 9,000 now." },
+        } },
+    }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }
-local PATCH_LATEST = "1.15.0"
+local PATCH_LATEST = "1.16.0"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390

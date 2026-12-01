@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.16.0
 
 - **Thank you, snupy.** snupy (twitch.tv/snupy) installed Grudgekeeper back when about a hundred people had it, and has helped with feedback and ideas ever since. Nearly 9,000 of you have it now. A grudge kept is a grudge shared, and so is a thank you.
 - **The public board.** Your grudges no longer stop at your guild. Turn it on under Settings, Public board, and you share kill orders and a weekly leaderboard with players on your side outside your guild. It is off until you turn it on, nothing goes out before, and it talks over a hidden channel you never see in chat.
