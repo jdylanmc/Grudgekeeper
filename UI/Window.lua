@@ -375,7 +375,7 @@ end
 --- Was this order got lately enough to be under Done?
 function ordersPage.Done(o)
     return o ~= nil and (o.state == "d" or o.state == "p") and o.doneBy ~= nil
-        and time() - (o.doneAt or 0) < DONE_DAYS * GK.DAY
+        and time() - (GK.KilledAt(o) or 0) < DONE_DAYS * GK.DAY
 end
 
 --- A row's card for an order got: the order's card, said as what was got (DetailCard).
@@ -398,7 +398,7 @@ local function DoneItems()
         local pot = GK.Pot(o)
         items[#items + 1] = { key = "d:" .. o.key, name = GK.Show(o.n), class = o.c, face = { key = o.n, c = o.c },
             desc = Short(o.l, o.c, o.r), sub = table.concat(bits, " - "), right = pot > 0 and GK.Coins(pot) or "",
-            select = DoneSpec(o), ts = o.doneAt, own = mine or nil }
+            select = DoneSpec(o), ts = GK.KilledAt(o), own = mine or nil }
     end
     return items, "No kill order got in the last week. The open ones are under Guild."
 end

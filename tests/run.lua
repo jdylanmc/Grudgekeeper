@@ -2967,6 +2967,32 @@ test("kill time: Done and the empty page say the kill's age, not when we heard",
     eq(select(2, orders.items()), "No open kill orders. The last one, on Aaa, was got by Edvard 3 d ago.")
 end)
 
+-- fails while Done lists and orders by doneAt: a kill from days ago heard today came first, and one from before the
+-- week stayed for another week (Daniel, 2026-12-01: "we changed the done list as well")
+test("kill time: Done lists and orders by when it was got, and a kill from before the week is not in it", function()
+    local GK = bootLedger()
+    local now = time()
+    local a = kariSaysGot(GK, now - 3 * 86400)            -- heard now, got 3 days ago
+    local b = kariPosts(GK, 102, "Bbb")                   -- heard as it happened, an hour ago
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 102, "Hillsbrad Foothills", "", now), "GUILD", EDVARD)
+    b.doneAt, b.killedAt = now - 3600, now - 3600
+    GK.ReceiveForTest("Grudgekeeper", msg("C", 1, 103, "Ccc-Realm", "ROGUE", "Orc", 35, "", 0, now - 9 * 86400,
+        now - 7 * 86400, "d", EDVARD, "", "", "", "", now - 8 * 86400), "GUILD", KARI)
+    local c = GK.Store().orders[KARI .. "#103"]
+    eq(c.doneAt, now, "heard now")
+    local list = GK.FulfilledLately(nil, 7 * 86400)
+    eq(#list, 2, "got 8 days ago: not in the week, though heard today")
+    eq(list[1], b, "the later kill first")
+    eq(list[2], a)
+    eq(#GK.FulfilledLately(), 1, "the last day: only the kill from an hour ago")
+    local orders = page(GK, "Kill orders")
+    orders.setView("done")
+    local items = orders.items()
+    eq(#items, 2)
+    eq(items[1].key, "d:" .. b.key)
+    eq(items[2].ts, now - 3 * 86400, "a row's time is the kill's")
+end)
+
 local function linkTexts(def)
     local out = {}
     for i, l in ipairs(def.links()) do out[i] = l.text .. (l.on and "*" or "") end
