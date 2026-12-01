@@ -2268,8 +2268,9 @@ local function OnFulfil(sender, f)
     local o = OrderNamed(GK.Clean(f[3], 64), Int(f[4], 1, 2 ^ 31))
     if not o then return end
     if o.state ~= "o" then                           -- the first one we hear of wins
-        -- but the hunter's F said again (at our login) tells when, for an order we only heard was closed
-        if o.doneBy == sender and not o.killedAt then o.killedAt = ReadKilled(f[7], o) end
+        -- but the hunter's F said again (at our login) tells when, for an order we only heard was closed: the
+        -- hunter is where the time comes from, so their word goes over a relay's
+        if o.doneBy == sender then o.killedAt = ReadKilled(f[7], o) or o.killedAt end
         return
     end
     o.state, o.doneBy, o.doneAt, o.doneZone = "d", sender, time(), GK.Clean(f[5], 40)

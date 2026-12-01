@@ -2787,6 +2787,13 @@ local function kariSaysGot(GK, killed, extra)
     return GK.Store().orders[KARI .. "#101"]
 end
 
+--- A message's fields, empty ones kept, by position.
+local function fieldsOf(text)
+    local fields = {}
+    for v in (text .. ";"):gmatch("([^;]*);") do fields[#fields + 1] = v end
+    return fields
+end
+
 test("kill time: the poster's C says when it was got; doneAt stays the time we heard", function()
     local GK = bootOrders()
     local now = time()
@@ -2845,6 +2852,11 @@ test("kill time: the hunter's F carries it, said again later too, and fills in a
     eq(o.killedAt, nil, "not the hunter: an F from anyone else says nothing about when")
     GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", "", now - 3 * 86400), "GUILD", EDVARD)
     eq(o.killedAt, now - 3 * 86400, "Edvard got them: his F says when")
+    o.killedAt = now - 3600                              -- as if a relay had come first, with another time
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", "", now - 3 * 86400), "GUILD", EDVARD)
+    eq(o.killedAt, now - 3 * 86400, "the hunter's word goes over a relay's")
+    GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 101, "Hillsbrad Foothills", ""), "GUILD", EDVARD)
+    eq(o.killedAt, now - 3 * 86400, "an F without the time keeps what we had")
     -- an F heard as it happens, from an older client without field 7: no kill time, and doneAt is right anyway
     local o2 = kariPosts(GK, 102, "Bbb")
     GK.ReceiveForTest("Grudgekeeper", msg("F", 1, KARI, 102, "Hillsbrad Foothills", ""), "GUILD", EDVARD)
@@ -2867,9 +2879,7 @@ test("kill time: as the poster, our C says when the hunter's F said they were go
     local c
     for _, m in ipairs(W.takeSent()) do if m.text:sub(1, 2) == "C;" then c = m.text end end
     assert(c, "our word as the poster went out")
-    local fields = {}
-    for v in (c .. ";"):gmatch("([^;]*);") do fields[#fields + 1] = v end
-    eq(tonumber(fields[18]), now + 60, "C field 18: the kill's time")
+    eq(tonumber(fieldsOf(c)[18]), now + 60, "C field 18: the kill's time")
 end)
 
 test("kill time: our own kill sends it on F and on the O we pass on; a late one goes as none", function()
@@ -2892,9 +2902,7 @@ test("kill time: our own kill sends it on F and on the O we pass on; a late one 
     local sent = {}
     for _, m in ipairs(W.takeSent()) do sent[m.text:sub(1, 2)] = m.text end
     assert(sent["O;"], "Kari's order passed on")
-    local fields = {}
-    for v in (sent["O;"] .. ";"):gmatch("([^;]*);") do fields[#fields + 1] = v end
-    eq(tonumber(fields[19]), now, "O field 19: the kill's time")
+    eq(tonumber(fieldsOf(sent["O;"])[19]), now, "O field 19: the kill's time")
     -- an order we only heard was got, with no kill time from anyone: nothing goes in field 19
     GK = bootOrders()
     W.LIB.Debounce = function() end
@@ -2908,9 +2916,7 @@ test("kill time: our own kill sends it on F and on the O we pass on; a late one 
     for _, m in ipairs(W.takeSent()) do
         if m.text:sub(1, 2) == "O;" then
             relayed = true
-            fields = {}
-            for v in (m.text .. ";"):gmatch("([^;]*);") do fields[#fields + 1] = v end
-            eq(fields[19] or "", "", "never the time we heard it")
+            eq(fieldsOf(m.text)[19] or "", "", "never the time we heard it")
         end
     end
     assert(relayed, "the late order was passed on")
