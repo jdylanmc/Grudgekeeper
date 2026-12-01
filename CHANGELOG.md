@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Done says when, even if you were away.** A kill order got while you were offline showed in Done as got "just now" when you logged in. Now it says when it really happened, as long as the hunter who got them runs this version. With older versions in the guild it shows the time you heard of it, as before. By dakristia.
+
 ## 1.15.0
 
 - **Thank you, Snupy.** Snupy (twitch.tv/snupy) showed Grudgekeeper off on Twitch from early on, got people excited about it and helped it grow, and his feedback has made it better. A grudge kept is a grudge shared, and so is a thank you.
