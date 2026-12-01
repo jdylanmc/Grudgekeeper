@@ -14,6 +14,7 @@
 
 ## 1.15.0
 
+- **Thank you, snupy.** snupy (twitch.tv/snupy) showed Grudgekeeper off from early on, got people excited about it and helped it grow, and his feedback has made it better. A grudge kept is a grudge shared, and so is a thank you.
 - **Leaderboard and News are one tab.** The Leaderboard tab, second in the row, has This week, All time and News across the top. News still has Only mine. By dakristia.
 - **Kill orders: Guild, Mine, Done.** Guild is every open order, as All was. Bounties is gone: orders with gold already lead the list, above a line. Done lists the kill orders the guild got in the last week, with who got them, where and when, and a click shows the bounty, how many helped, the order and who put gold in it. It takes the place of the News's Kill orders view. By dakristia.
 - **Shame and Kudos are one tab: Karma.** The two lists stay apart: Shame and Kudos are the two views at the top of the page, each with its own button and players, and a card opened from elsewhere finds its row in either. The ledger has one tab fewer. `/grudge notes` opens Karma on Shame and `/grudge kudos` on Kudos.

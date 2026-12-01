@@ -442,7 +442,12 @@ local PATCH_NOTES = {
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
     -- shorter, a point each, as the owner approved them in the preview (2026-12-01)
-    ["1.15.0"] = { "30 November 2026", {
+    ["1.15.0"] = { "30 November 2026",
+    -- first, in its frame: "thanks kan stå øverst!", in the version that ships first: "putt takken i .15 kanskje"; what
+    -- he did, not how many have it: "takketeksten trenger ikke nevne hvor mange vi har ... det at han har hjulpet addonen
+    -- å vokse og gitt feedback og hypet opp" (the owner, 2026-12-01)
+    thanks = { "Thank you, snupy", "You showed Grudgekeeper off from early on, got people excited about it and helped it grow, and your feedback has made it better. (twitch.tv/snupy)" },
+    {
         { "New", {
             { "Pay what you owe", "Owe a bounty for three days after the kill? You can't post new kill orders until it's paid.",
               "Mail the gold or trade it to the hunter, and it's marked paid on its own." },
