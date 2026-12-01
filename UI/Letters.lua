@@ -441,7 +441,7 @@ local PATCH_NOTES = {
               "Renamed before this update? Type /grudge renamed and the old name, then once more to confirm." },
         } },
         { "Changed", {
-            { "Leaderboard", "Leaderboard and News share one tab. Pick This week, All time or News at the top." },
+            { "You", "The You tab sits at the right end now, beside Karma." },
             { "Kill orders", "Now Guild, Mine and Done. Done shows the orders your guild finished this past week." },
             { "Karma", "Shame and Kudos share one tab, called Karma." },
             { "Post a kill order", "Orders already open come first, so you add gold instead of posting twice. A new order needs the full name." },

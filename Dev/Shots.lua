@@ -420,7 +420,7 @@ local SHOTS = {
     { "grudges", "Grudges", Ledger("Grudges", { "f", "wanted" }, false, nil, "me") },
     { "killed-us", "Killed us", Ledger("Grudges", { "w", "wanted" }, false, nil, "killed") },
     { "versus", "Versus", Ledger("Grudges", nil, false, nil, "guild") },
-    { "news", "News", Ledger("Leaderboard", nil, false, nil, "news") },
+    { "news", "News", Ledger("News", nil, false) },
     { "shame", "Shame", Ledger("Karma", { "p", "shame" }, false, nil, "watch") },
     { "kudos", "Kudos", Ledger("Karma", { "p", "kudos" }, false, nil, "kudos") },
     { "folded", "Folded ledger", Ledger("Kill orders", { "o", "bounty" }, true) },
