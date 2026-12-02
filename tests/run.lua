@@ -6643,7 +6643,26 @@ controlled("public: a newer message for the same thing takes the waiting one's p
     eq(#W.boardSent, 2)
     eq(W.boardSent[2].text, "Z;new;" .. GK.PublicSum("Z;new"))
 end, {
-    { "the key", "m.text, m.tries = text, 0", "" },
+    { "the key", "                table.remove(queue, i)\n", "" },
+})
+
+-- Every message carries our level as it was when made (rule 5.3, 2026-12-02): a newer one put in an older one's place
+-- would go ahead of messages made before a level up, and read as our level going down. Fails without it: "Z;a;31"
+-- went second, ahead of "Z;b;30".
+controlled("public: a newer message for one waiting goes to the end of the line, so our level never reads as down", function()
+    local GK = boardOn()
+    assert(GK.PublicSend("Z;0"))
+    assert(GK.PublicSend("Z;a;30", "order 7"))
+    assert(GK.PublicSend("Z;b;30", "pledge 3"))
+    assert(GK.PublicSend("Z;a;31", "order 7"))      -- made after a level up
+    eq(GK.PublicStatus().waiting, 2)
+    W.advance(10)
+    eq(#W.boardSent, 3)
+    eq(W.boardSent[2].text, "Z;b;30;" .. GK.PublicSum("Z;b;30"))
+    eq(W.boardSent[3].text, "Z;a;31;" .. GK.PublicSum("Z;a;31"))
+end, {
+    { "to the end", "                table.remove(queue, i)\n                break\n",
+      "                m.text, m.tries = text, 0\n                return true\n" },
 })
 
 controlled("public: a message reaches its reader only with the right sum", function()

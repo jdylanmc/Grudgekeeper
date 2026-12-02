@@ -399,8 +399,8 @@ LIB.On("ADDON_RESTRICTION_STATE_CHANGED", function()
 end)
 
 --- Puts a message in line for the board: its fields joined by ';', the sum goes on the end. key: one that stands for
---- the same thing as a message still waiting (an order's newer state) takes its place. false when it can't go: the
---- board is off, the message is longer than one send, or the line is full.
+--- the same thing as a message still waiting (an order's newer state) takes it out of the line. false when it can't
+--- go: the board is off, the message is longer than one send, or the line is full.
 function GK.PublicSend(body, key)
     if not Active() or type(body) ~= "string" or body == "" then return false end
     local text = body .. ";" .. GK.PublicSum(body)
@@ -408,11 +408,13 @@ function GK.PublicSend(body, key)
         stats.tooLong = stats.tooLong + 1
         return false
     end
+    -- The newer one goes at the end, not in the old one's place: every message carries our level as it was when made,
+    -- and one made after a level up, sent ahead of one made before it, would read as our level going down (rule 5.3).
     if key ~= nil then
-        for _, m in ipairs(queue) do
+        for i, m in ipairs(queue) do
             if m.key == key then
-                m.text, m.tries = text, 0
-                return true
+                table.remove(queue, i)
+                break
             end
         end
     end
