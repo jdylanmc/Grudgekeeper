@@ -184,11 +184,16 @@ to this file.
     channels carry no addon messages (check (f), 2026-11-30).
 8.2 If the channel gets locked, the client moves to the next name and says so once on the Public tab. We never set a
     password.
-8.3 One message at a time, at least 2 seconds apart. On a throttle answer (3 or 8), wait and try again.
+8.3 One message at a time, at least 2 seconds apart. On a throttle answer (3 or 8), wait and try again. Never more
+    than 8 a minute or 50 an hour, under what a receiver reads from one sender (8.5); what is said again takes at most
+    6 and 40 of it, and a new message goes ahead of what is said again. A level up lets go of what waits to be said
+    again, which the next round says at the new level (5.3). Built 2026-12-02: every round said all of a client's own
+    at once, and a player with gold on 12 orders went past 10 in a minute and was muted by every client for the
+    session. The numbers are ours, picked for the owner's "vi vil vel ha det responsivt også" (2026-12-02).
 8.4 A message is never split. The longest, an order, is 128 of the 255 bytes allowed.
 8.5 What a client reads: at most 10 messages a minute and 60 an hour from one sender, 120 a minute in all, and 20
-    new posters an hour. Its own orders are said again every 15 minutes (plus or minus 3), and 60 s after joining.
-    There is no ask-and-answer.
+    new posters an hour. Its own orders are said again every 15 minutes (plus or minus 3), and 60 s after joining;
+    with more of its own than fits in 8.3's share, some wait for a later round. There is no ask-and-answer.
 8.6 A message from the other side turns the board off, and says so once.
 
 ## Still to learn in the game, before any code (#14)

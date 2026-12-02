@@ -9,7 +9,8 @@
 -- losing the right to speak we move to the next name, and whoever the server names as having done it is hidden. We
 -- never set a password.
 -- Sending (rules 8.3, 8.4): one message at a time, at least 2 s apart, never split; on a throttle answer (3 or 8) the
--- message waits and goes again. Every message ends in a checksum of the rest (choice 6, rule 5.2): a speed bump against
+-- message waits and goes again. Never more than a receiver hears from one sender: 8 a minute and 50 an hour, of which
+-- what we say again takes at most 6 and 40, and a new message goes ahead of those said again (rule 8.3, 2026-12-02). Every message ends in a checksum of the rest (choice 6, rule 5.2): a speed bump against
 -- a copied and edited message, not a secret.
 -- Receiving (rule 8.5; the design's "What a receiver does", 1): our own echo, hidden players and anyone over budget are
 -- dropped before anything is read: 10 messages a minute and 60 an hour from one sender (over either, not heard again
@@ -38,6 +39,13 @@ local MAX_QUEUE = 30
 local MAX_BYTES = 255           -- what SendAddonMessage takes; a message is never split (rule 8.4)
 local PER_MINUTE, PER_HOUR = 10, 60
 local ALL_PER_MINUTE = 120
+-- What we send stays under PER_MINUTE and PER_HOUR, with room for messages that arrive bunched. Every 15 minutes we
+-- said all of ours again at once, 2 s apart, and a player with gold on 12 orders went past 10 in that minute: muted by
+-- every client for the session, so nothing they said was heard after (measured with Within on what we send,
+-- 2026-12-02). What we say again takes only part of it, so a new order, pledge or claim never waits behind repeats
+-- (the owner: "vi vil vel ha det responsivt også").
+local SEND_MINUTE, SEND_HOUR = 8, 50
+local AGAIN_MINUTE, AGAIN_HOUR = 6, 40
 local MAX_SENDERS = 300
 local MAX_HIDDEN = 200          -- rule 5.5
 local MAX_ECHO = 20
@@ -58,6 +66,7 @@ local state = { index = 1, joined = false, tries = 0, moves = {} }
 local stats = { sent = 0, throttled = 0, dropped = 0, tooLong = 0, failed = 0, heard = 0, echo = 0, hidden = 0,
     muted = 0, overAll = 0, overSenders = 0, badSum = 0, unknown = 0, noLevel = 0, levelLie = 0 }
 local queue, lastSent = {}, {}
+local sentAt = {}               -- GetTime() of what we sent this past hour, oldest first: at most SEND_HOUR
 local nextAt, pumping = 0, false
 local senders, senderCount = {}, 0
 local minuteStart, minuteCount = -math.huge, 0
@@ -338,14 +347,40 @@ local function Sent(text)
     for i = #lastSent, MAX_ECHO + 1, -1 do lastSent[i] = nil end
 end
 
---- The first message was refused once more; refused MAX_TRIES times, it is let go.
-local function Head()
-    local m = queue[1]
+--- The message at i was refused once more; refused MAX_TRIES times, it is let go.
+local function Head(i)
+    local m = queue[i]
     m.tries = m.tries + 1
     if m.tries >= MAX_TRIES then
-        table.remove(queue, 1)
+        table.remove(queue, i)
         stats.dropped = stats.dropped + 1
     end
+end
+
+--- How long until we may send one more (again: one said again) and stay under what a receiver hears from us; 0 now.
+local function Room(now, again)
+    while sentAt[1] and now - sentAt[1] >= 3600 do table.remove(sentAt, 1) end
+    local perMinute, perHour = SEND_MINUTE, SEND_HOUR
+    if again then perMinute, perHour = AGAIN_MINUTE, AGAIN_HOUR end
+    local inMinute = 0
+    for i = #sentAt, 1, -1 do
+        if now - sentAt[i] >= 60 then break end
+        inMinute = inMinute + 1
+    end
+    local wait = 0
+    -- the send that has to leave the window first: the perMinute-th last, or the perHour-th last
+    if inMinute >= perMinute then wait = sentAt[#sentAt - perMinute + 1] + 60 - now end
+    if #sentAt >= perHour then wait = math.max(wait, sentAt[#sentAt - perHour + 1] + 3600 - now) end
+    return wait
+end
+
+--- What goes next: the first new message, or with none waiting the first said again. Its place, and how long until
+--- there is room for it.
+local function Next(now)
+    for i, m in ipairs(queue) do
+        if not m.again then return i, Room(now, false) end
+    end
+    return 1, Room(now, true)
 end
 
 function Pump()
@@ -365,28 +400,32 @@ function Pump()
         end
         return
     end
-    local m = queue[1]
+    -- under what a receiver hears from us (SEND_MINUTE, SEND_HOUR): over it, the message waits for room
+    local i, wait = Next(now)
+    if wait > 0 then return Later(wait) end
+    local m = queue[i]
     local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, m.text, "CHANNEL", tostring(id))
     if not ok then result = nil end
     if ok and (result == nil or result == true or result == SUCCESS) then
-        table.remove(queue, 1)
+        table.remove(queue, i)
         stats.sent = stats.sent + 1
+        sentAt[#sentAt + 1] = now
         Sent(m.text)
         nextAt = now + GAP          -- the next one waits (rule 8.3)
     elseif result == ADDON_THROTTLE or result == CHANNEL_THROTTLE then
         stats.throttled = stats.throttled + 1
-        Head()
+        Head(i)
         nextAt = now + THROTTLE_WAIT
     elseif result == LOCKDOWN then
         nextAt = now + LOCKDOWN_WAIT
     elseif result == INVALID_CHANNEL then
         -- the channel went from under us (the client rejoined its channels after a loading screen): in again
-        Head()
+        Head(i)
         state.joined = false
         Join()
         return
     else
-        table.remove(queue, 1)
+        table.remove(queue, i)
         stats.failed = stats.failed + 1
         nextAt = now + GAP
     end
@@ -400,31 +439,61 @@ LIB.On("ADDON_RESTRICTION_STATE_CHANGED", function()
     end
 end)
 
+-- What waits to be said again carries our level from before, and new messages go ahead of it: after a level up it would
+-- follow one made after and read as our level going down (rule 5.3). The next round says it again at the new level.
+LIB.On("PLAYER_LEVEL_UP", function()
+    for i = #queue, 1, -1 do
+        if queue[i].again then table.remove(queue, i) end
+    end
+end)
+
 --- Puts a message in line for the board: its fields joined by ';', the sum goes on the end. key: one that stands for
 --- the same thing as a message still waiting (an order's newer state) takes it out of the line. false when it can't
---- go: the board is off, the message is longer than one send, or the line is full.
-function GK.PublicSend(body, key)
+--- go: the board is off, the message is longer than one send, or the line is full. again: ours said again (rule 8.5),
+--- which waits behind every new one and takes less of what we may send.
+function GK.PublicSend(body, key, again)
     if not Active() or type(body) ~= "string" or body == "" then return false end
     local text = body .. ";" .. GK.PublicSum(body)
     if #text > MAX_BYTES then
         stats.tooLong = stats.tooLong + 1
         return false
     end
+    again = again and true or nil
     -- The newer one goes at the end, not in the old one's place: every message carries our level as it was when made,
     -- and one made after a level up, sent ahead of one made before it, would read as our level going down (rule 5.3).
     if key ~= nil then
         for i, m in ipairs(queue) do
             if m.key == key then
+                -- a new one waiting says the same, and sooner
+                if again and not m.again then return true end
+                -- said again over one still waiting from the last round: in its place, or the ones at the end of a
+                -- round would go behind the next round's and never be said. Both are at our level now: a level up
+                -- lets go of every one waiting (PLAYER_LEVEL_UP below)
+                if again then
+                    m.text, m.tries = text, 0
+                    return true
+                end
                 table.remove(queue, i)
                 break
             end
         end
     end
     if #queue >= MAX_QUEUE then
+        -- a new one goes in at the cost of the last said again, which the next round says anyway
+        local last
+        if not again then
+            for i = #queue, 1, -1 do
+                if queue[i].again then
+                    last = i
+                    break
+                end
+            end
+        end
         stats.dropped = stats.dropped + 1
-        return false
+        if not last then return false end
+        table.remove(queue, last)
     end
-    queue[#queue + 1] = { text = text, key = key, tries = 0 }
+    queue[#queue + 1] = { text = text, key = key, tries = 0, again = again }
     if state.joined then Pump() end
     return true
 end

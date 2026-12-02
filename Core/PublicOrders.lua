@@ -263,23 +263,26 @@ end
 -- ---------------------------------------------------------------------------
 -- Saying our own
 -- ---------------------------------------------------------------------------
+-- true while SayAll says ours again: those wait behind every new message and take less of what we may send (Public.lua)
+local again = false
+
 local function SayOrder(o)
     return GK.PublicSend(Msg("W", PROTO, o.id, o.rev, o.n, o.c, o.rf, o.sx, o.l, o.reward, o.expires, o.state, o.hunter,
-        o.why, o.side, MyLevel()), "W#" .. o.id)
+        o.why, o.side, MyLevel()), "W#" .. o.id, again)
 end
 
 local function SayPledge(o, copper)
-    return GK.PublicSend(Msg("G", PROTO, o.poster, o.id, copper, MyLevel()), "G#" .. Key(o.poster, o.id))
+    return GK.PublicSend(Msg("G", PROTO, o.poster, o.id, copper, MyLevel()), "G#" .. Key(o.poster, o.id), again)
 end
 
 --- Our dispute of the claim on an order we had gold on (rule 4.6), or with on false its taking back.
 local function SayDispute(o, on)
-    return GK.PublicSend(Msg("D", PROTO, o.poster, o.id, o.hunter, on and 1 or 0, MyLevel()), "D#" .. Key(o.poster, o.id))
+    return GK.PublicSend(Msg("D", PROTO, o.poster, o.id, o.hunter, on and 1 or 0, MyLevel()), "D#" .. Key(o.poster, o.id), again)
 end
 
 --- Our "I was not paid" on an order we claimed (rule 4.7), or with on false its taking back.
 local function SayNotPaid(o, on)
-    return GK.PublicSend(Msg("N", PROTO, o.poster, o.id, on and 1 or 0, MyLevel()), "N#" .. Key(o.poster, o.id))
+    return GK.PublicSend(Msg("N", PROTO, o.poster, o.id, on and 1 or 0, MyLevel()), "N#" .. Key(o.poster, o.id), again)
 end
 
 --- Our open orders, and our pledges on open orders, said again: no one asks (rule 8.5), so a client that joins later
@@ -292,12 +295,13 @@ local function SayAll()
     local s = Store()
     if not (s and GK.PublicActive and GK.PublicActive()) then return end
     local me, now = Me(), time()
+    again = true
     for _, o in pairs(s.orders) do
         if o.state == "o" then
             if o.poster == me then SayOrder(o)
             elseif o.pot and o.pot[me] then SayPledge(o, o.pot[me].c) end
         elseif o.state == "c" and o.hunter == me and o.poster ~= me and (o.expires or 0) > now then
-            GK.PublicSend(Msg("K", PROTO, o.poster, o.id, o.claim and o.claim.l or MyLevel()), "K#" .. Key(o.poster, o.id))
+            GK.PublicSend(Msg("K", PROTO, o.poster, o.id, o.claim and o.claim.l or MyLevel()), "K#" .. Key(o.poster, o.id), true)
         end
         -- our dispute, said again as the rest, for as long as an order we don't keep is kept (KEEP_CLOSED): a client
         -- that joins later shows it on both
@@ -309,6 +313,7 @@ local function SayAll()
             SayNotPaid(o, true)
         end
     end
+    again = false
 end
 
 --- Can we post a public order on this player (t: { key, c, rf, sx, l })? true, or false and why in a player's words.

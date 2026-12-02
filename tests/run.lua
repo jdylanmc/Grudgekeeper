@@ -7909,6 +7909,109 @@ end, {
     { "the quarter hour", "    C_Timer.NewTicker(SAY_AGAIN - SAY_JITTER, Again)", "", PO },
 })
 
+--- Steps the clock a second at a time, and for every message we send has a stand-in say one at that moment, so the
+--- receiver's own budget (Within, Core/Public.lua) counts our timing. How often that stand-in was muted.
+local function OurPace(GK, seconds)
+    local seen, before = #W.boardSent, GK.PublicStatus().stats.muted
+    for _ = 1, seconds do
+        W.advance(1)
+        for i = seen + 1, #W.boardSent do W.hearBoard("Pace Keeper", signed(GK, "Z", 1, i)) end
+        seen = #W.boardSent
+    end
+    return GK.PublicStatus().stats.muted - before
+end
+
+--- A client that has put gold on n orders, with those first pledges sent and a round said again about to start.
+local function backerOf(n, opts)
+    local GK = boardOn(opts)
+    for i = 1, n do W.hearBoard(nameOf("Peer", i), order(GK, { id = 1, name = nameOf("Orc", i) })) end
+    for i = 1, n do assert(GK.PublicPledge(nameOf("Peer", i), 1, 10000)) end
+    W.advance(10 * 60)
+    GK.SetPublicBoard(false)
+    GK.SetPublicBoard(true)          -- said again a minute after joining
+    W.boardSent = {}
+    return GK
+end
+
+-- What we send stays under what a receiver hears from one sender (rule 8.3, 2026-12-02): every round said all of ours
+-- again at once, 2 s apart, and a backer of 12 orders went past 10 in a minute, muted by every client for the session.
+-- Fails without it: muted at the 11th message of the first round. 20 orders here, and each still said again within
+-- the hour.
+controlled("public: what we say again stays under what a receiver hears from us: a backer of 20 orders is never muted", function()
+    local GK = backerOf(20)
+    eq(OurPace(GK, 2 * 3600), 0, "never muted, in two hours of rounds")
+    local said, n = {}, 0
+    for _, m in ipairs(W.boardSent) do
+        local poster = m.at > W.clock - 3600 and m.text:match("^G;1;([^;]+)")
+        if poster and not said[poster] then said[poster], n = true, n + 1 end
+    end
+    eq(n, 20, "and each pledge said again in the last hour")
+end, {
+    { "a minute", "local AGAIN_MINUTE, AGAIN_HOUR = 6, 40", "local AGAIN_MINUTE, AGAIN_HOUR = 30, 40" },
+    { "an hour", "local AGAIN_MINUTE, AGAIN_HOUR = 6, 40", "local AGAIN_MINUTE, AGAIN_HOUR = 6, 400" },
+    { "waits for room", "    if wait > 0 then return Later(wait) end\n", "" },
+})
+
+-- One said again over one still waiting from the round before keeps its place: with new messages taking much of the
+-- hour, the end of every round would otherwise go behind the next round's and never be said. Fails without it: the
+-- first in line went to the back.
+controlled("public: said again over one still waiting, it keeps its place in the line", function()
+    local GK = boardOn()
+    for i = 1, 20 do assert(GK.PublicSend("Z;1;new;" .. i)) end
+    W.advance(5 * 60)
+    for i = 21, 40 do assert(GK.PublicSend("Z;1;new;" .. i)) end
+    W.advance(5 * 60)                 -- 40 new ones sent: nothing said again this hour
+    for i = 1, 5 do assert(GK.PublicSend("Z;1;again;" .. i, "r" .. i, true)) end
+    assert(GK.PublicSend("Z;1;again;1b", "r1", true))
+    W.boardSent = {}
+    W.advance(3600)
+    local first = W.boardSent[1] and W.boardSent[1].text or ""
+    eq(first:match("^Z;1;again;([^;]+)"), "1b", "the first in line, said in its place with the newer words")
+    eq(#W.boardSent, 5)
+end, {
+    { "in its place", "                if again then\n                    m.text, m.tries = text, 0\n                    return true\n                end\n", "" },
+})
+
+-- Responsive all the same (the owner, 2026-12-02: "vi vil vel ha det responsivt også"): a claim made while a round is
+-- being said goes out next, not behind the repeats. Fails without it: it waited behind ten pledges, 6 a minute.
+controlled("public: a new message goes ahead of what we say again", function()
+    local GK = backerOf(12)
+    W.advance(64)                    -- the round has begun: a few said, the rest waiting
+    W.hearBoard("Peer Zero", order(GK, { id = 1, name = GANK }))
+    local mark = #W.boardSent
+    GK.PublicKilled({ key = GANK })
+    W.advance(3)
+    local k = W.boardSent[mark + 1]
+    assert(k and k.text:sub(1, 2) == "K;", "our claim the next to go, within 3 s")
+end, {
+    { "new first", "        if not m.again then return i, Room(now, false) end", "        if false then return i, Room(now, false) end" },
+    { "marked", '"G#" .. Key(o.poster, o.id), again)', '"G#" .. Key(o.poster, o.id))', PO },
+})
+
+-- New ones go first, so one said again that was made before a level up would follow one made after it and read as our
+-- level going down: every client would hide us (rule 5.3). A level up lets go of every one waiting. Fails without it:
+-- pledges at level 30 went out after our claim at 31.
+controlled("public: a level up lets go of what waits to be said again, so our level never reads as down", function()
+    local GK = backerOf(12, { level = 30 })
+    W.advance(64)
+    UnitLevel = function(unit) return unit == "player" and 31 or nil end
+    W.LIB.fire("PLAYER_LEVEL_UP", 31)
+    W.hearBoard("Peer Zero", order(GK, { id = 1, name = GANK }))
+    GK.PublicKilled({ key = GANK })
+    local mark = #W.boardSent
+    W.advance(10 * 60)
+    local k, low = nil, 0
+    for i = mark + 1, #W.boardSent do
+        local f = W.boardSent[i].text
+        if f:sub(1, 2) == "K;" then k = i end
+        if k and f:sub(1, 2) == "G;" and f:match("^G;1;[^;]+;1;%d+;(%d+);") == "30" then low = low + 1 end
+    end
+    assert(k, "our claim went out")
+    eq(low, 0, "no pledge at 30 after our claim at 31")
+end, {
+    { "lets go", "        if queue[i].again then table.remove(queue, i) end\n", "" },
+})
+
 controlled("public orders: an open order past its time closes, ours said so, and closed ones go after a week", function()
     local GK = boardOn()
     W.hearBoard(KARI, order(GK, { expires = time() + 100 }))
