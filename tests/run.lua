@@ -8294,5 +8294,46 @@ end, {
       "C_Timer.After(AFTER_JOIN, function() SayMine(false) end)", PS },
 })
 
+-- Our own message never comes back to us, so nothing kept the row of a character we had logged off: the alt stood on
+-- every board but ours ("jeg logget av alten min og inn på mainen og ser ikke alten min på leaderboardet", the owner,
+-- 2026-12-02).
+controlled("public leaderboard: ours is kept once it has gone, so the account's other characters see it", function()
+    local A = scoresOn({ p = 7, k = 1, d = 2 }, { me = "Kari-Realm" })
+    local alt = A.Lib.Me()                 -- the name alone, as the board keys it (Core.lua's GK.Lib)
+    W.advance(63)
+    assert(#sentScores() >= 1, "the alt says its week")      -- the minute's look and the join's, both
+    eq(#A.PublicScores(), 1, "on the alt: its own row once, from the week")
+    local saved = { db = A.db, char = A.char }
+    local M = scoresOn(nil, { me = "Edvard-Realm", db = saved.db })
+    local r = M.PublicScore(alt)
+    if not r then error("the alt is not on the main's board", 0) end
+    eq(r.me, nil, "the alt's row, not the main's")
+    eq(r.p .. "/" .. r.k .. "/" .. r.d, "7/1/2", "what the alt said")
+    eq(r.c, "ROGUE")
+    eq(r.l, 60)
+    eq(#M.PublicScores(), 2, "the alt and the main")
+    local A2 = scoresOn(nil, { me = "Kari-Realm", db = saved.db, char = saved.char })
+    eq(#A2.PublicScores(), 1, "back on the alt: its row once, not twice")
+    eq(A2.PublicScores()[1].me, true)
+end, {
+    { "kept once it has gone", "        KeepMine(s, w, level, cls, t)", "", PS },
+})
+
+controlled("public leaderboard: our own kept row is not one of the hundred ours must beat", function()
+    local GK = scoresOn({ p = 500, k = 60 })
+    for i = 1, 99 do W.hearBoard(nameOf("Peer", i), score(GK, 1000 + i, 130, 0, 0)) end
+    W.hearBoard("Peer Low", score(GK, 3, 1, 0, 0))
+    W.advance(63)
+    assert(#sentScores() >= 1, "ours goes, and is kept")     -- the minute's look and the join's, both
+    W.advance(120)
+    sentScores()                                 -- the second of them goes out a moment later
+    -- a death: the text changes and the points do not. The hundredth peer has 3, so ours still could make the top 100
+    GK.Week().d = 1
+    W.advance(16 * 60)
+    eq(#sentScores(), 1, "after 15 minutes, not an hour: our own 500 is not the bar")
+end, {
+    { "not our own row", "        if not r.hidden and who ~= me then", "        if not r.hidden then", PS },
+})
+
 say(("\n%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

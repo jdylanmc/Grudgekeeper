@@ -13,8 +13,8 @@
 -- for a fight's burst. A row that breaks one is hidden for the rest of the week, and kept so: it is not taken in again.
 -- Sending (rule 6.5): our row when it changed, at most every 15 minutes while it could make the top 100 (it beats the
 -- 100th row held, or fewer are held), otherwise hourly; and 60 s after the channel lets us in. Nothing while our week
--- is empty.
--- Worst case it makes us keep, per side: 100 rows and 100 hidden ones, all from this week.
+-- is empty. What we said is kept as a row too, so the account's other characters see it (KeepMine).
+-- Worst case it makes us keep, per side: 100 rows and 100 hidden ones, all from this week, and our own characters'.
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")
 
@@ -120,13 +120,26 @@ local said = { text = nil, at = -math.huge }
 
 --- The 100th best row held, by points: what ours must beat to go every 15 minutes. nil while fewer are held.
 local function Hundredth(s)
-    local list = {}
-    for _, r in pairs(s.rows) do
-        if not r.hidden then list[#list + 1] = r.p end
+    local list, me = {}, LIB.Me()
+    for who, r in pairs(s.rows) do
+        if not r.hidden and who ~= me then list[#list + 1] = r.p end   -- not our own, kept by KeepMine
     end
     if #list < TOP then return nil end
     table.sort(list, function(a, b) return a > b end)
     return list[TOP]
+end
+
+--- Our own row, once it has gone, kept as a receiver keeps one (OnScore). The store is the account's, one for all our
+--- characters on a side, and our own message never comes back to us (Public.lua drops the echo), so an alt stood on
+--- every board but ours ("jeg logget av alten min og inn på mainen og ser ikke alten min på leaderboardet", the owner,
+--- 2026-12-02). The guild's board does the same (Guild.lua's GK.StoreOwnRow). GK.PublicScores leaves our own key out
+--- and makes that row from the week, so it is never there twice.
+local function KeepMine(s, w, l, c, now)
+    local me = LIB.Me()
+    if not me then return end
+    local r = s.rows[me]
+    s.rows[me] = { l = l, c = c, p = w.p, k = w.k, a = w.a, d = w.d, t = now, t0 = r and r.t0 or now,
+        b = r and r.b or { p = w.p, k = w.k, a = w.a, d = w.d } }
 end
 
 --- Our row, when it changed and its time has come (rule 6.5); now: whatever the time, as after joining.
@@ -136,14 +149,18 @@ local function SayMine(now)
     local w = Mine()
     if not s or w.p + w.k + w.a + w.d == 0 then return end
     local _, class = UnitClass("player")
-    local text = Msg("L", PROTO, MyLevel(), GK.ValidClass(class), s.week, w.p, w.k, w.a, w.d, Side())
+    local level, cls = MyLevel(), GK.ValidClass(class)
+    local text = Msg("L", PROTO, level, cls, s.week, w.p, w.k, w.a, w.d, Side())
     local t = time()
     if not now then
         if text == said.text then return end
         local bar = Hundredth(s)
         if t - said.at < ((not bar or w.p > bar) and SOON or LATER) then return end
     end
-    if GK.PublicSend(text, "L") then said.text, said.at = text, t end
+    if GK.PublicSend(text, "L") then
+        said.text, said.at = text, t
+        KeepMine(s, w, level, cls, t)
+    end
 end
 
 -- ---------------------------------------------------------------------------
