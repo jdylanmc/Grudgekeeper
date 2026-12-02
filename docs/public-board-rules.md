@@ -15,11 +15,12 @@ to this file.
     Off", that opens it. **Picked**
 1.3 With the switch on, you are on the public leaderboard. Mode Private and "What you share: Nothing" keep you off
     everything public. **Picked**
-1.4 Only five things go on the public channel:
+1.4 Only six things go on the public channel:
     - an order;
     - a pledge of gold;
     - a claim or a witness;
     - a claim you won't pay, or its taking back (rule 4.6, since 2026-12-01);
+    - that you were not paid on an order you claimed, or its taking back (rule 4.7, since 2026-12-02);
     - your own score this week.
 1.5 Never public:
     - kills, deaths and assists one by one;
@@ -110,6 +111,11 @@ to this file.
 4.7 A public order's card says how its poster has paid out this past week, as your own client heard it: of their
     orders claimed more than a day ago or marked paid, how many they marked paid. Never sent. **Picked** (the owner,
     2026-12-01)
+    The hunter's word goes in it too: from a day after the claim, the time a poster has to pay, until the order leaves
+    the past week, an order's hunter can say they were not paid (N) and take it back. Every client reads it only from
+    that order's hunter and counts that claim unpaid, whatever the poster marked. One word against the other, so it
+    colours the record and never locks anyone. **Picked** (Daniel's review on #47, point 3: only the poster could say
+    a claim was paid; the owner, 2026-12-02: "Ja, i 1.16")
 
 ## 5. Trust: what a receiver believes
 

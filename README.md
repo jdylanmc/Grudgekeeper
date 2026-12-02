@@ -59,7 +59,8 @@ leaderboard, and kill orders with a bounty on them.
   more than 10 levels below you, up to 50g from you and 10g from each of ten backers, for 48 hours, and one order per
   player - anyone else adds gold to it. The first killing blow on the target claims it; whoever put gold on it gets a
   letter and the mailbox's card, and decides: **Mark as paid** or **I won't pay**. Refusals show on both the payer
-  and the hunter, as counts of the past week. Leaderboard, **Public** ranks this week's points as each player says
+  and the hunter, as counts of the past week. A day after a claim its hunter can press **I was not paid**, and every
+  card counts it against the poster's record of paying out. Leaderboard, **Public** ranks this week's points as each player says
   them. **Hide** on a public card drops a player, or every order on a target; Settings, Public board lists them with
   Unhide. Every message carries the sender's level, and one whose level can't be true - lower than before, higher than
   anyone levels in the time since, or more than one from what your game shows on them - is hidden the same way. While the board is on, each page's title says who sees it: GUILD ONLY, PUBLIC or ONLY YOU.

@@ -507,9 +507,11 @@ function GK.SettingsChapters()
             -- the claims you won't pay too, since 2026-12-01 (rule 4.6): what goes out has to be all of it. So the level
             -- every message carries (rule 5.3) and the class on the leaderboard's row are named too (2026-12-02). A note
             -- row is 40 tall, two lines, and the page is full (430 of 430), so "Never where you are" leads the next note:
-            -- in FRIZQT at 12 each note is two lines of 550 even drawn 15% wider (measured offline, 2026-12-02)
-            Note("Shared under your name, with your level and class: your public orders, gold you put on others' orders, "
-                .. "your claims, the claims you won't pay, and this week's score."),
+            -- in FRIZQT at 12 each note is two lines of 550 even drawn 15% wider (measured offline, 2026-12-02). The
+            -- claims you weren't paid for went in with N (rule 4.7, 2026-12-02), and "you put" and "the" came out to fit
+            -- the two lines (the width test said 1159 of 1100)
+            Note("Shared under your name, with your level and class: your public orders, gold on others' orders, "
+                .. "your claims, claims you won't pay or weren't paid for, and this week's score."),
             Note("Never where you are, and never your notes. It works through a hidden chat channel, joined only while "
                 .. "this is on. Setting What you share to Nothing turns it off too."),
           } },
