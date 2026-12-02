@@ -503,11 +503,14 @@ function GK.SettingsChapters()
             HiddenRow(),
             Ruled(),
             -- "mye tekst som ikke gir mening? ... dårlig skrevet" (the owner, 2026-12-01): what goes out, then how
-            -- the claims you won't pay too, since 2026-12-01 (rule 4.6): what goes out has to be all of it
-            Note("Shared under your name: your public orders, gold you put on others' orders, your claims, the claims "
-                .. "you won't pay, and this week's score. Never where you are, and never your notes."),
-            Note("It works through a hidden chat channel, joined only while this is on. Setting What you share to "
-                .. "Nothing turns it off too."),
+            -- the claims you won't pay too, since 2026-12-01 (rule 4.6): what goes out has to be all of it. So the level
+            -- every message carries (rule 5.3) and the class on the leaderboard's row are named too (2026-12-02). A note
+            -- row is 40 tall, two lines, and the page is full (430 of 430), so "Never where you are" leads the next note:
+            -- in FRIZQT at 12 each note is two lines of 550 even drawn 15% wider (measured offline, 2026-12-02)
+            Note("Shared under your name, with your level and class: your public orders, gold you put on others' orders, "
+                .. "your claims, the claims you won't pay, and this week's score."),
+            Note("Never where you are, and never your notes. It works through a hidden chat channel, joined only while "
+                .. "this is on. Setting What you share to Nothing turns it off too."),
           } },
         -- In the game's eight boxes are three pages (2026-11-24): "sidebar items under general burde ha bedre navn. i
         -- hvert fall 'in the game'" (the owner). The right-click menu has a box a line.

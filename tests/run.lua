@@ -5185,6 +5185,21 @@ test("settings: the Public page's switch joins and leaves the board, Nothing loc
     eq(quick.value(), "Off")
 end)
 
+-- The page says what goes out under your name, and it has to be all of it (Options.lua): every public message carries
+-- the sender's level (W, G, K, D and L, rule 5.3) and the leaderboard's row their class (PublicScores.lua).
+test("settings: the Public page's note on what is shared names your level and class", function()
+    local _, chapters = bootSettings()
+    local said
+    for _, ch in ipairs(chapters) do
+        for _, r in ipairs(ch.rows) do
+            if ch.name == "Public" and r.kind == "note" and r.text:find("Shared under your name", 1, true) then said = r.text end
+        end
+    end
+    assert(said, "the page says what is shared")
+    assert(said:find("your level", 1, true), "the level every message carries: " .. said)
+    assert(said:find("class", 1, true), "the class on the leaderboard's row: " .. said)
+end)
+
 -- "dette er en settings for deg selv personlig er det ikke. skrevet som om du bestemmer settingen for hele
 -- guilden" (the owner, 2026-11-22): only the victim's own client posts, so the words are about you, both rules.
 test("settings: the automatic order reads as your own switch, with both its rules", function()
