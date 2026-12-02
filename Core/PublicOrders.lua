@@ -11,7 +11,7 @@
 --   N;1;poster;id;on;mylevel       I was not paid on that order (on 1), or take it back (on 0): said only by its hunter,
 --        a day after the claim at the soonest, and counted on the poster's record (rule 4.7, since 2026-12-02)
 -- Public.lua puts the sum on the end and checks it, and hands over every field cleaned. New fields go on the end.
--- Not here yet: the seal, proofs and witnesses (choices 12 and 13, agreed, not built; check (h) holds for a
+-- Not here yet: the seal, proofs and witnesses (choices 12 and 13, agreed, for 1.17; check (h) holds for a
 -- player's own GUID across days, 2026-12-02); the honor award beside a claim (rule 3.1, which waits on check (k):
 -- no one has seen what Forever's honor events do). Every message's own level
 -- is checked in Public.lua before it reaches a reader here (rule 5.3, 2026-12-02). Paying, debts and disputes (rules
