@@ -264,6 +264,14 @@ function GK.PublicCard(poster, id)
             Say("Claimer", ("%s, %d claim%s this past week, %s"):format(FirstName(o.hunter), claims, claims == 1 and "" or "s",
                 disputed > 0 and (disputed .. " disputed") or "none disputed"))
         end
+        -- the hunter's word that the poster never paid (rule 4.7, Daniel's review on #47, point 3): it counts on the
+        -- poster's record whatever the poster marked
+        if o.notPaid and o.hunter == me then
+            Say(nil, ("You said you were not paid: it counts on %s's record until you take it back.")
+                :format(FirstName(o.poster)))
+        elseif o.notPaid then
+            Say(nil, ("%s says they were not paid."):format(GK.Show(o.hunter)))
+        end
     end
     -- what we owe on the claim, and our answer to it (rules 4.1-4.5)
     local d0 = o.owed
@@ -291,6 +299,9 @@ function GK.PublicCard(poster, id)
     if d0 and not d0.paid and not d0.refused then
         d.buttons[1] = { "Mark as paid", function() GK.PublicPaid(o) end }
         d.buttons[2] = { "I won't pay", function() GK.PublicRefuse(o) end }
+    elseif GK.PublicCanSayNotPaid and GK.PublicCanSayNotPaid(o) then
+        -- our own claim, a day on (rule 4.7): say the poster never paid, or take it back once they do
+        d.buttons[1] = { o.notPaid and "I was paid" or "I was not paid", function() GK.PublicNotPaid(o, not o.notPaid) end }
     elseif o.state == "o" then
         if mine then
             d.buttons[1] = { "Withdraw", function() GK.PublicWithdraw(o.id) end }

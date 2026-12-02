@@ -1,6 +1,6 @@
 -- Grudgekeeper - the public board's orders (#20, part of #13): what goes over the board's channel (Core/Public.lua) and
 -- what a receiver believes of it. The rules are numbered in docs/public-board-rules.md.
--- Three messages, each about the sender's own things, nothing relayed and no ask and answer (rules 5.1, 8.5):
+-- Five messages, each about the sender's own things, nothing relayed and no ask and answer (rules 5.1, 8.5):
 --   W;1;id;rev;name;class;raceFile;sex;level;reward;expires;state;hunter;why;side;mylevel
 --        my public order as it stands. state: o open, c claimed (hunter: by whom), p paid, x withdrawn, e expired;
 --        why: c camping, g ganking, k killed me; side: A or H; rev: my counter, the higher wins
@@ -8,6 +8,8 @@
 --   K;1;poster;id;mylevel          I killed its target, by my own killing blow
 --   D;1;poster;id;hunter;on;mylevel   I won't pay the hunter on that order (on 1), or take it back (on 0): said only by
 --        someone with gold on it, and read only from one, so a dispute shows on both (rule 4.6, since 2026-12-01)
+--   N;1;poster;id;on;mylevel       I was not paid on that order (on 1), or take it back (on 0): said only by its hunter,
+--        a day after the claim at the soonest, and counted on the poster's record (rule 4.7, since 2026-12-02)
 -- Public.lua puts the sum on the end and checks it, and hands over every field cleaned. New fields go on the end.
 -- Not here yet: the seal, proofs and witnesses (choices 12 and 13, agreed; waiting on check (h)); the honor award beside
 -- a claim (rule 3.1, which waits on check (k): no one has seen what Forever's honor events do). Every message's own level
@@ -275,6 +277,11 @@ local function SayDispute(o, on)
     return GK.PublicSend(Msg("D", PROTO, o.poster, o.id, o.hunter, on and 1 or 0, MyLevel()), "D#" .. Key(o.poster, o.id))
 end
 
+--- Our "I was not paid" on an order we claimed (rule 4.7), or with on false its taking back.
+local function SayNotPaid(o, on)
+    return GK.PublicSend(Msg("N", PROTO, o.poster, o.id, on and 1 or 0, MyLevel()), "N#" .. Key(o.poster, o.id))
+end
+
 --- Our open orders, and our pledges on open orders, said again: no one asks (rule 8.5), so a client that joins later
 --- hears them this way. A backer says theirs as the poster says the order, or a late client never sees the pot.
 --- And our claims (rule 3.7): a poster who was away when we got their target never heard our K, kept the order open
@@ -296,6 +303,10 @@ local function SayAll()
         -- that joins later shows it on both
         if o.owed and o.owed.refused and not o.owed.paid and now - (o.closedAt or now) < KEEP_CLOSED then
             SayDispute(o, true)
+        end
+        -- our "I was not paid", said again as a dispute is, so a client that joins later counts it on the poster too
+        if o.notPaid and o.hunter == me and o.poster ~= me and now - (o.closedAt or now) < KEEP_CLOSED then
+            SayNotPaid(o, true)
         end
     end
 end
@@ -575,10 +586,27 @@ local function OnDispute(who, f)
     o.disputes[who] = on == 1 and time() or nil
 end
 
+--- N: a hunter's own "I was not paid" on an order they claimed (rule 4.7), or its taking back. Only the poster could
+--- say a claim was paid, so a poster who marked every claim paid showed 3 of 3 (Daniel's review on #47, point 3; the
+--- owner, 2026-12-02: "Ja, i 1.16"). Read only from that order's hunter, and only a day after the claim, the time a
+--- poster has to pay before their record counts it unpaid anyway: their client says it again until we take it.
+local function OnNotPaid(who, f)
+    if Int(f[2], PROTO, PROTO) == nil then return end
+    local s = Store()
+    local poster, id, on = f[3] and GK.KeyOf(f[3]), Int(f[4], 1, 1e6), Int(f[5], 0, 1)
+    if not (s and poster and id and on) then return end
+    local o = s.orders[Key(poster, id)]
+    if not o or not (o.state == "c" or o.state == "p") then return end
+    if who ~= o.hunter or who == o.poster then return end
+    if on == 1 and time() - (o.closedAt or time()) < PAID_AFTER then return end
+    o.notPaid = on == 1 and time() or nil
+end
+
 GK.OnPublic("W", OnOrder)
 GK.OnPublic("G", OnPledge)
 GK.OnPublic("K", OnClaim)
 GK.OnPublic("D", OnDispute)
+GK.OnPublic("N", OnNotPaid)
 
 -- ---------------------------------------------------------------------------
 -- Keeping it tidy
@@ -685,6 +713,24 @@ function GK.PublicRefuse(o)
     return true
 end
 
+--- May we say we were not paid on this order (rule 4.7)? Only on one we claimed, someone else's, from a day after the
+--- claim, the time its poster has to pay, until it leaves the past week.
+function GK.PublicCanSayNotPaid(o)
+    if not (o and o.hunter == Me() and o.poster ~= Me() and (o.state == "c" or o.state == "p")) then return false end
+    local age = time() - (o.closedAt or time())
+    return age >= PAID_AFTER and age < KEEP_CLOSED
+end
+
+--- We were not paid on an order we claimed, or with on false we were after all: said on the board, and counted on its
+--- poster's record by every client that hears it (rule 4.7).
+function GK.PublicNotPaid(o, on)
+    if not GK.PublicCanSayNotPaid(o) then return false end
+    o.notPaid = on and time() or nil
+    SayNotPaid(o, on)
+    if GK.Changed then GK.Changed() end
+    return true
+end
+
 --- A hunter's claims this past week as we heard them (what we keep of closed orders, KEEP_CLOSED), and how many of
 --- them someone with gold on it disputed (rule 4.6). Returns claims, disputed.
 function GK.PublicHunterRecord(who)
@@ -719,8 +765,9 @@ function GK.PublicPayerRecord(who)
 end
 
 --- How a poster has paid out lately, as this client heard it (rule 4.7): of their orders claimed more than a day ago or
---- marked paid, how many they marked paid. Their own word (state p), from the past week's closed orders. Never
---- sent, so nobody can make it look better than what we heard. Returns paid, claimed.
+--- marked paid, how many they marked paid. Their own word (state p), from the past week's closed orders, unless the
+--- hunter says they were not paid (N): then it counts unpaid, one word against the other. Never sent, so nobody can make
+--- it look better than what we heard. Returns paid, claimed.
 function GK.PublicPosterRecord(poster)
     local s = Store()
     local paid, claimed, now = 0, 0, time()
@@ -730,9 +777,9 @@ function GK.PublicPosterRecord(poster)
         -- counting all we keep said a month under "this past week" (Daniel's review on #47, 2026-12-01)
         local age = now - (o.closedAt or now)
         if o.poster == poster and age < KEEP_CLOSED then
-            if o.state == "p" then
+            if o.state == "p" and not o.notPaid then
                 paid, claimed = paid + 1, claimed + 1
-            elseif o.state == "c" and age >= PAID_AFTER then
+            elseif o.state == "p" or (o.state == "c" and age >= PAID_AFTER) then
                 claimed = claimed + 1
             end
         end

@@ -7359,9 +7359,9 @@ controlled("public orders: a poster's record - paid of claimed this past week, a
     eq(#rich.sections[2].rows, 2, "the poster's reward and Edvard's pledge")
 end, {
     { "the poster", "    d.rich = RichOrder(o, mine, d, facts)", "", "UI/PublicBoard.lua" },
-    { "paid", '            if o.state == "p" then', '            if false then', PO },
-    { "a day", "            elseif o.state == \"c\" and age >= PAID_AFTER then",
-      "            elseif o.state == \"c\" then", PO },
+    { "paid", '            if o.state == "p" and not o.notPaid then', '            if false then', PO },
+    { "a day", "            elseif o.state == \"p\" or (o.state == \"c\" and age >= PAID_AFTER) then",
+      "            elseif o.state == \"p\" or o.state == \"c\" then", PO },
 })
 
 -- "This past week" is a week (Daniel's review on #47, 2026-12-01, point 4): an order we backed is kept 30 days, and the
@@ -7489,6 +7489,93 @@ end, {
     { "its hunter", "or o.hunter ~= hunter or who == hunter then return end", "or who == hunter then return end", PO },
     { "taken back", "    o.disputes[who] = on == 1 and time() or nil", "    o.disputes[who] = time()", PO },
     { "ours said", "    SayDispute(o, true)\n    if GK.Changed then GK.Changed() end", "    if GK.Changed then GK.Changed() end", PO },
+})
+
+-- The hunter's "I was not paid" (rule 4.7; Daniel's review on #47, 2026-12-01, point 3; the owner, 2026-12-02: "Ja, i
+-- 1.16"): only the poster could say a claim was paid, so one who marked every claim paid read as 3 of 3. Fails
+-- without it: the order stayed paid on the poster's record whatever its hunter said.
+controlled("public orders: a hunter's \"I was not paid\" counts on the poster though marked paid, only from its hunter, a day on", function()
+    local GK = boardPages((boardOn()))
+    W.hearBoard(KARI, order(GK, { id = 1, name = GANK }))
+    W.hearBoard("Peer One", signed(GK, "K", 1, KARI, 1, 45))
+    W.hearBoard(KARI, order(GK, { id = 1, rev = 2, name = GANK, state = "p", hunter = "Peer One",
+        expires = time() + 3600 }))
+    local paid, claimed = GK.PublicPosterRecord(KARI)
+    eq(paid, 1, "marked paid")
+    eq(claimed, 1)
+    W.hearBoard("Peer One", signed(GK, "N", 1, KARI, 1, 1, 45))
+    eq(GK.PublicPosterRecord(KARI), 1, "too soon: a poster has a day to pay")
+    W.advance(GK.DAY + 60)
+    W.hearBoard("Peer Two", signed(GK, "N", 1, KARI, 1, 1, 45))
+    eq(GK.PublicPosterRecord(KARI), 1, "not its hunter: nothing")
+    W.hearBoard("Peer One", signed(GK, "N", 1, KARI, 1, 1))
+    eq(GK.PublicPosterRecord(KARI), 1, "no level: not read")
+    W.hearBoard("Peer One", signed(GK, "N", 1, KARI, 1, 1, 45))
+    paid, claimed = GK.PublicPosterRecord(KARI)
+    eq(paid, 0, "its hunter says not paid: one word against the other, and it counts unpaid")
+    eq(claimed, 1)
+    local said
+    for _, l in ipairs(GK.PublicCard(KARI, 1).lines) do if l:find("not paid") then said = l end end
+    eq(said, "Peer One says they were not paid.")
+    eq(GK.PublicCard(KARI, 1).rich.tiles[3][1], "0/1", "the record's tile too")
+    W.hearBoard("Peer One", signed(GK, "N", 1, KARI, 1, 0, 45))
+    eq(GK.PublicPosterRecord(KARI), 1, "taken back")
+end, {
+    { "a day", "    if on == 1 and time() - (o.closedAt or time()) < PAID_AFTER then return end\n", "", PO },
+    { "its hunter", "    if who ~= o.hunter or who == o.poster then return end", "    if who == o.poster then return end", PO },
+    { "a level", "D = 7, N = 6, L = 3 }", "D = 7, L = 3 }", "Core/Public.lua" },
+    { "counted", '            if o.state == "p" and not o.notPaid then', '            if o.state == "p" then', PO },
+    { "taken back", "    o.notPaid = on == 1 and time() or nil", "    o.notPaid = time()", PO },
+    { "the line", '            Say(nil, ("%s says they were not paid."):format(GK.Show(o.hunter)))', "", "UI/PublicBoard.lua" },
+})
+
+-- Ours: a day after our claim the card offers "I was not paid", said on the board and again with our orders, until we
+-- take it back or the order leaves the past week. Fails without it: a hunter had no way to say it at all.
+controlled("public orders: our \"I was not paid\" - a day after our claim, said and said again, taken back", function()
+    local GK = boardPages((boardOn()))
+    W.hearBoard(KARI, order(GK, { id = 1, name = GANK, expires = time() + 3 * 3600 }))
+    W.advance(10)
+    GK.PublicKilled({ key = GANK })
+    W.advance(30)
+    local o = held(GK, KARI, 1)
+    eq(o.hunter, ME)
+    W.hearBoard(KARI, order(GK, { id = 1, rev = 2, name = GANK, state = "p", hunter = ME, expires = time() + 3 * 3600 }))
+    eq(GK.PublicCanSayNotPaid(o), false, "not before a day: the poster has that long to pay")
+    eq(GK.PublicCard(KARI, 1).buttons[1], nil)
+    W.advance(GK.DAY)
+    eq(GK.PublicCard(KARI, 1).buttons[1][1], "I was not paid")
+    local function Ns(on)
+        local head, n = "N;1;" .. KARI .. ";1;" .. on .. ";", 0
+        for _, m in ipairs(W.boardSent) do if m.text:sub(1, #head) == head then n = n + 1 end end
+        return n
+    end
+    W.boardSent = {}
+    GK.PublicCard(KARI, 1).buttons[1][2]()
+    W.advance(5)
+    eq(Ns(1), 1, "said on the board")
+    eq(GK.PublicPosterRecord(KARI), 0, "and counted on our own client too")
+    local told
+    for _, l in ipairs(GK.PublicCard(KARI, 1).lines) do if l:find("not paid") then told = l end end
+    eq(told, "You said you were not paid: it counts on Kari's record until you take it back.")
+    W.boardSent = {}
+    W.advance(20 * 60)
+    assert(Ns(1) >= 1, "said again with ours, for a client that joins later")
+    eq(GK.PublicCard(KARI, 1).buttons[1][1], "I was paid")
+    W.boardSent = {}
+    GK.PublicCard(KARI, 1).buttons[1][2]()
+    W.advance(5)
+    eq(Ns(0), 1, "taken back")
+    eq(GK.PublicPosterRecord(KARI), 1)
+    W.advance(7 * GK.DAY)
+    eq(GK.PublicCanSayNotPaid(o), false, "past the week: the record no longer counts it")
+end, {
+    { "a day on", "    return age >= PAID_AFTER and age < KEEP_CLOSED", "    return age < KEEP_CLOSED", PO },
+    { "the week", "    return age >= PAID_AFTER and age < KEEP_CLOSED", "    return age >= PAID_AFTER", PO },
+    { "said", "    SayNotPaid(o, on)\n    if GK.Changed", "    if GK.Changed", PO },
+    { "said again", "if o.notPaid and o.hunter == me and o.poster ~= me and now - (o.closedAt or now) < KEEP_CLOSED then",
+      "if false then", PO },
+    { "the button", "    elseif GK.PublicCanSayNotPaid and GK.PublicCanSayNotPaid(o) then", "    elseif false then",
+      "UI/PublicBoard.lua" },
 })
 
 -- The refusal lock (rule 4.8, the owner, 2026-12-01: "hva med bounty lock hvis du har X disputes?", then "bygge"): at
