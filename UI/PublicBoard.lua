@@ -379,7 +379,7 @@ function GK.PublicBoardItems()
             items[#items + 1] = { key = "pl:" .. who, rank = i, seal = i <= 3 and r.p > 0, name = GK.Show(who),
                 class = r.c, sub = sub, face = { key = who, c = r.c }, c1 = tostring(r.k), c2 = tostring(r.d),
                 c3 = tostring(r.a), right = tostring(r.p), mine = r.me,
-                select = known and { kind = "record", key = who }
+                select = known and { kind = "record", key = who, public = true }      -- its place here (Profile.lua)
                     or { kind = "card", key = who, make = function() return GK.PublicScoreCard(who) end } }
         end
     end

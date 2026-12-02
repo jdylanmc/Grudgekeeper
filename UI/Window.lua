@@ -1343,7 +1343,7 @@ local function DetailCard(spec)
     if not spec then return nil end
     if spec.kind == "card" then return spec.make() end
     if spec.kind == "record" then
-        local d = GK.RecordCard(spec.key, spec.unit)
+        local d = GK.RecordCard(spec.key, spec.unit, spec.public)    -- public: from the Public leaderboard
         if d then d.buttons = {} end            -- its one button opens the leaderboard: we are in it
         return d
     end
