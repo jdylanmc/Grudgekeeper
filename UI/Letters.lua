@@ -491,6 +491,8 @@ local PATCH_NOTES = {
         { "Changed", {
             { "Ten seconds' grace", "Add your killer to the Death Note while you're still dead, and no horn blares in your ear. Warnings about someone you just added wait ten seconds." },
             { "Feign Death", "A hunter's Feign Death no longer counts as a death." },
+            -- dakristia's #51, merged into 1.16.0 after these notes were written
+            { "Done says when", "A kill order got while you were away now shows when it happened." },
         } },
         -- "litt informasjon om dette at det er en beta feature og at vi tester og går heller litt hardere ut på reglene
         -- enn for løst med en gang, så feedback ... kan de rapportere på curse" (the owner, 2026-12-01), in one plain line
