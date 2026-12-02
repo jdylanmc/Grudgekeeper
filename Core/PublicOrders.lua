@@ -52,6 +52,7 @@ local REFUSE_MIN = 3
 local CLAIM_GAP = 10
 local PAID_AFTER = GK.DAY               -- rule 4.7: a claim this old and still not paid counts as unpaid
 local LASTS = 48 * 3600                 -- rule 2.5
+GK.PUBLIC_LASTS = LASTS                 -- when an order went up, for its row (PublicBoard.lua)
 local PAUSE = 24 * 3600                 -- rule 2.7: after a claimed kill, nobody posts the target
 local GRUDGE_FOR = 7 * GK.DAY           -- rule 2.2: killed you or your guild this lately
 local CLAIMS_PER_HOUR, CLAIMS_PER_DAY = 3, 10   -- rule 3.4

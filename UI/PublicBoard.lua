@@ -76,16 +76,20 @@ function GK.PublicItems()
             list[#list + 1] = o
         end
     end
+    -- as the guild's page has them (Window.lua, OrderItems): those with gold first, the biggest first; then those with
+    -- none, the newest first ("public viser ikke gold icons osv slik som guild", the owner, 2026-12-02)
     table.sort(open, function(a, b)
         local pa, pb = GK.PublicPot(a), GK.PublicPot(b)
         if pa ~= pb then return pa > pb end
-        return (a.heard or 0) > (b.heard or 0)
+        return (a.expires or 0) > (b.expires or 0)
     end)
     table.sort(claimed, function(a, b) return (a.closedAt or 0) > (b.closedAt or 0) end)
     local items = {}
+    -- a row as the guild's (Window.lua, OrderRow): what they are after the name, the pot in the game's coins on the
+    -- right, backers only when there are any, and an order with no gold says how long ago it went up where gold would be
     local function Row(o)
         local pot, n = GK.PublicPot(o), Backers(o)
-        local by = o.poster == me and "yours" or ("by " .. GK.Show(o.poster))
+        local by = "by " .. (o.poster == me and "you" or GK.Show(o.poster))
         local sub
         if o.state ~= "o" then
             -- a claimer far under the target in red (rule 3.6); why, on the card
@@ -93,16 +97,29 @@ function GK.PublicItems()
             if GK.PublicClaimGap and GK.PublicClaimGap(o) then hunter = Red(hunter) end
             sub = ("%s - claimed by %s"):format(by, hunter)
         else
-            sub = ("%s - %s - %s"):format(by, n == 1 and "1 backer" or (n .. " backers"), Left(o))
+            local bits = { by }
+            if n > 0 then bits[#bits + 1] = n == 1 and "1 backer" or (n .. " backers") end
+            bits[#bits + 1] = Left(o)
+            sub = table.concat(bits, " - ")
         end
+        local what = GK.Describe(o.l, o.c, o.rf and (RACE[o.rf] or o.rf) or nil):gsub("^Level ", "")
         local poster, id = o.poster, o.id
-        items[#items + 1] = { key = "pb:" .. poster .. "#" .. id, name = GK.Show(o.n), class = o.c,
-            face = { key = o.n, c = o.c, rf = o.rf, sx = o.sx }, sub = sub,
-            right = pot > 0 and GK.MoneyText(pot) or "", ts = o.heard,
+        local it = { key = "pb:" .. poster .. "#" .. id, name = GK.Show(o.n), class = o.c,
+            face = { key = o.n, c = o.c, rf = o.rf, sx = o.sx }, sub = sub, desc = what ~= "" and what or nil,
+            right = pot > 0 and GK.Coins(pot) or "", ts = o.heard,
             own = (o.poster == me or (o.pot and o.pot[me] ~= nil) or o.hunter == me) or nil,
             select = { kind = "card", key = o.n, make = function() return GK.PublicCard(poster, id) end } }
+        if pot == 0 and o.state == "o" and GK.AgoShort then
+            it.right, it.rightFaded = GK.AgoShort((o.expires or now) - (GK.PUBLIC_LASTS or 0)), true
+        end
+        items[#items + 1] = it
     end
-    for _, o in ipairs(open) do Row(o) end
+    local gold = 0
+    for _, o in ipairs(open) do
+        Row(o)
+        if GK.PublicPot(o) > 0 then gold = gold + 1
+        elseif gold > 0 and gold == #items - 1 then items[#items].rule = true end    -- the first with none, under a line
+    end
     for i, o in ipairs(claimed) do
         Row(o)
         if i == 1 and #open > 0 then items[#items].rule = true end

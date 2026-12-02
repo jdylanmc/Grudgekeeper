@@ -342,6 +342,7 @@ local function AgoShort(t)
     if s < 86400 then return ("%dh ago"):format(math.floor(s / 3600)) end
     return ("%dd ago"):format(math.floor(s / 86400))
 end
+GK.AgoShort = AgoShort        -- the Public view's rows say it as these do (PublicBoard.lua)
 
 --- The kill orders page: the open orders, one list with no headings, as in the owner's mockup (2026-11-18).
 --- Those with gold first, the biggest first; a faint line; then those with none, the newest first, with how
@@ -2002,7 +2003,7 @@ local function FillRow(row, it, chosen)
     row.face.tex:SetPoint("CENTER", row, "LEFT", x0 - 19, 0)
     row.name:SetPoint("TOPLEFT", x0, -4)
     row.sub:SetPoint("TOPLEFT", x0, -22)
-    local rc = it.rightColour or (it.faded and FADED or INK)
+    local rc = it.rightColour or ((it.faded or it.rightFaded) and FADED or INK)     -- rightFaded: a row of PublicBoard.lua's
     row.right:SetTextColor(rc[1], rc[2], rc[3])
     row.right:SetText(it.right or "")
     -- The name runs to whichever column is there. Before a right-hand number it stops at that number's
