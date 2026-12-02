@@ -374,8 +374,10 @@ function GK.PublicBoardItems()
         if i <= max or r.me then
             local who = r.who
             local known = r.me or LIB.KnownGuildie(who)
-            local sub = GK.Describe(r.l, r.c)
-            if not r.me and r.t then sub = (sub ~= "" and (sub .. " - ") or "") .. GK.Ago(r.t) end
+            -- the level, and when they last said it, short: the class is on the icon, and "Level 56 Mage - 1 h ago" ran
+            -- under the K column ("ikonet viser iaf class så trenger ikke skrive det to ganger", the owner, 2026-12-02)
+            local sub = GK.Describe(r.l)
+            if not r.me and r.t then sub = (sub ~= "" and (sub .. " - ") or "") .. (GK.AgoShort or GK.Ago)(r.t) end
             items[#items + 1] = { key = "pl:" .. who, rank = i, seal = i <= 3 and r.p > 0, name = GK.Show(who),
                 class = r.c, sub = sub, face = { key = who, c = r.c }, c1 = tostring(r.k), c2 = tostring(r.d),
                 c3 = tostring(r.a), right = tostring(r.p), mine = r.me,
