@@ -168,11 +168,17 @@ end
 --- start to the next, so a page never shows what the page before showed: after 1-9 of 10 the last page
 --- used to be 2-10, the list pushed back to fill it ("page turning burde jo ikke vise de samme", the
 --- owner, 2026-11-07).
-function GK.PageStarts(items, perPage)
+--- pin: where a row that stays in sight stands in the list (the leaderboard's own row, def.pinMine). On a page it is not
+--- on it takes the page's last row, so that page holds one row fewer of the rest; on one page nothing changes.
+function GK.PageStarts(items, perPage, pin)
     perPage = perPage or ROWS
+    if pin and #items <= perPage then pin = nil end
     local starts, at = { 0 }, 0
-    while at + perPage < #items do
-        local nextAt = at + perPage
+    while true do
+        local room = perPage
+        if pin and (pin <= at or pin > at + perPage) then room = perPage - 1 end
+        if at + room >= #items then break end
+        local nextAt = at + room
         if items[nextAt] and items[nextAt].header and nextAt - 1 > at then nextAt = nextAt - 1 end
         starts[#starts + 1] = nextAt
         at = nextAt
@@ -1093,6 +1099,7 @@ GK.LedgerPages = {
       getView = function() return LeaderView() end,
       tag = function() return LeaderView() == "public" and "PUBLIC" or "GUILD ONLY" end,       -- PageTag
       onlyMine = function() return false end,
+      pinMine = true,                                       -- your row at the foot of every page it is not on (Refresh)
       -- the items come first in a refresh (Refresh), so their LeaderView puts Public back to This week for the rest
       items = function()
           if LeaderView() == "public" then return GK.PublicBoardItems() end
@@ -3927,8 +3934,19 @@ Refresh = function()
             else b:SetPoint("BOTTOMLEFT", list, "TOPLEFT", h[2], -(LIST_TOP - 6)) end
         end
     end
-    -- whole pages: the page the offset falls in, and where it stops
-    local starts = GK.PageStarts(items, perPage)
+    -- whole pages: the page the offset falls in, and where it stops. Your own row on the leaderboard stays in sight: on
+    -- a page it is not on, at its foot under a line ("vår egen rad kan vises og være sticky på bunn om det er mange
+    -- rader/sider", the owner, 2026-12-02)
+    local pin
+    if def.pinMine then
+        for i, it in ipairs(items) do
+            if it.mine then
+                pin = i
+                break
+            end
+        end
+    end
+    local starts = GK.PageStarts(items, perPage, pin)
     list.starts = starts
     local at = 1
     for i, s in ipairs(starts) do
@@ -3936,11 +3954,14 @@ Refresh = function()
     end
     offset = starts[at]
     local stop = starts[at + 1] or #items              -- the last item on this page
+    local pinned = pin and #starts > 1 and (pin <= offset or pin > stop) and items[pin] or nil
     for i, row in ipairs(list.rows) do
         local it = offset + i <= stop and items[i + offset] or nil
+        if not it and pinned and i == stop - offset + 1 then it = pinned end
         if it then
             row:Show()
             FillRow(row, it, chosen ~= nil and it.key == chosen.key)
+            if it == pinned then row.over:Show() end           -- not in its place: the line says so
         else
             -- a row the list no longer reaches, under the mouse: its tooltip goes with it, as a heading's does
             if row.tipped then
