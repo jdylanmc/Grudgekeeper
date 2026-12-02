@@ -1052,7 +1052,7 @@ test("kill order sheet: a new order, one of yours, and someone else's pot", func
     eq(p.case, "new")
     eq(p.title, "KILL ORDER")
     eq(p.bounty, "Bounty")
-    eq(p.button, "Seal it")
+    eq(p.button, "Post it")
     eq(p.amount, 0)
     eq(p.note, "")
     eq(p.asksWhy, true)

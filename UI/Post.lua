@@ -1,6 +1,8 @@
 -- Grudgekeeper - writing a kill order: the who-picker's right half (Pick.lua), a short WANTED poster with whom it
--- is about in its window, the bounty and a line about why. "Seal it" sends it to the guild and the window stays,
--- for the next one. No gold changes hands now: whoever fulfils the order is paid by you, by mail (Mail.lua fills
+-- is about in its window, the bounty and a line about why. "Post it" sends a new order to the guild or the public
+-- board and closes the window; adding to a pot or changing yours keeps it, for the next one ("lukke add kill order
+-- vinduet når man trykker post it ... la knappen være post it for både guild og public", the owner, 2026-12-02).
+-- No gold changes hands now: whoever fulfils the order is paid by you, by mail (Mail.lua fills
 -- the letter in). With the Death list's picker the same half holds your note.
 -- It was a poster of its own that took the search's place: "litt kleint at den switcher til wanted posteren helt
 -- ... vi utvider søkevinduet til dobbelt så bredt og har deler av designet for wanted posteren på høyre side. da
@@ -274,13 +276,13 @@ local function Seal()
             local o
             o, whyNot = GK.PublicPost(target, copper, whyPick)
             ok = o ~= nil
-            said = "On the public board for 48 hours. Pick the next one, or Close."
         end
         if not ok then
             Said(whyNot or "That didn't go.")
             return
         end
         GK.Sound("IG_QUEST_LIST_OPEN")
+        if plan.case == "new" then return GK.ClosePicker() end       -- on the board: the window goes (the header)
         Dress(target)
         Said(said)
     else
@@ -289,6 +291,7 @@ local function Seal()
         local copper = gold * 10000 + silver * 100
         if not GK.PostSubmit(target, copper, frame.note:GetText(), plan) then return end
         frame.note:ClearFocus()
+        if plan.case == "new" then return GK.ClosePicker() end       -- to the guild: the window goes (the header)
         Dress(target)
         Said("Sealed. Pick the next one, or Close.")
     end
@@ -366,7 +369,7 @@ local function Build(parent)
     frame.small:SetSpacing(2)
     if frame.small.SetMaxLines then frame.small:SetMaxLines(4) end
 
-    frame.seal = GK.FrameButton(frame, "Seal it", 140, Seal)
+    frame.seal = GK.FrameButton(frame, "Post it", 140, Seal)
     frame.seal:SetPoint("BOTTOMRIGHT", -16, 14)
     -- Guild or Public, beside the seal, only while the public board is on (rule 2.1). Public stays a choice where a
     -- target can't go on it: the sheet then says why, and the seal waits (rule 2.2). Two ink tabs, as the ledger's views
@@ -513,7 +516,7 @@ function GK.PostPlan(t)
         p.title, p.bounty = "KILL ORDER", "Bounty"
         -- one line on the poster where three sentences stood: nothing is taken now, and it runs a week
         p.small = "You pay it by mail when it's fulfilled - runs 7 days"
-        p.button = mine and "Change it" or "Seal it"
+        p.button = mine and "Change it" or "Post it"
         p.amount = mine and mine.reward or 0
         -- a new one where you have as many open as there can be: your list, to withdraw one (ShowFull)
         if not mine then
@@ -641,7 +644,9 @@ function GK.ShowPostHalf(parent, kind, t)
         if not on then return nil end
         Build(parent)
     end
-    local opening = not frame:IsShown() or mode ~= kind
+    -- the window shut counts as opening: Close and Post it hide the window, never this half, so the half alone would
+    -- still read shown and the next order would open on Public (rule 2.1; found with Post it closing, 2026-12-02)
+    local opening = not (frame:IsShown() and parent:IsShown()) or mode ~= kind
     frame:SetShown(on)
     if on then
         -- Guild each time the sheet opens, so going public is a choice made each time (rule 2.1); Public only when a
