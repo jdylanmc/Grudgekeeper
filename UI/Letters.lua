@@ -486,6 +486,8 @@ local PATCH_NOTES = {
             { "Public leaderboard", "This week's top players on your side, under Leaderboard, Public.",
               "Every number is the player's own word." },
             { "Hide", "Hide a player, or every order on a target, from a public order's card." },
+            -- rule 5.3, built after these notes were written; the line is the owner's go, 2026-12-02
+            { "Level check", "The public board hides a player who lies about their level." },
             { "Public target near", "A warning when a public order's target is close. Turn it on in Settings, Public board." },
         } },
         { "Changed", {
