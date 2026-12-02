@@ -29,6 +29,12 @@ local MAX_NEW_PER_DAY = 5
 -- One open order on a player (rule 2.6): a second who wants them adds gold to it. Where two are posted at once, every
 -- client keeps the one posted first (Earlier), so all boards end with the same one. Three posters each with an order of
 -- their own were allowed until the owner picked the four guards of 2026-12-01 ("Alle fire").
+-- "At once" is within TOGETHER of each other, by the post time each order says (its expiry less LASTS). An order that
+-- says it went up earlier than that never takes the place of the one we hold: a sender sets its own expiry, and "a
+-- second before the one up" knocked out any order (Daniel's review on #47, point 1; the owner, 2026-12-02: "bygg a og
+-- 2"). A forger can now do it only in an order's first TOGETHER, and an honest order from days ago, said again when its
+-- poster logs in, no longer takes the place of a fresh one.
+local TOGETHER = 5 * 60
 local LEVEL_GAP = 10                    -- rule 2.9: never on someone more than this many levels below the poster
 -- rule 4.4 on the public board as on the guild's (Guild.lua OWED_LOCK): a share owed this long with no answer - paid,
 -- or I won't pay - stops our own new public orders. Only our own client can know it, so only ours keeps it.
@@ -462,11 +468,13 @@ local function OnOrder(who, f)
     if TooFarBelow(f[16], f[9]) then return end          -- rule 2.9, by the levels the order says
     if Refuser(who) then return end                      -- rule 4.8, by the refusals we heard this past week
     if OpenOf(s, who) >= MAX_OPEN_PER_POSTER then return end
-    -- one order on a player (rule 2.6): the one posted first stays, on every client
+    -- one order on a player (rule 2.6): the one posted first stays, on every client, and only two posted at once are
+    -- weighed by when each says it went up (TOGETHER, above). One we put gold on is weighed as any other: kept for its
+    -- backers alone, their board and everyone else's showed two orders on one player (Daniel's review, point 2)
     local other = OpenOn(s, target, who)
     if other then
         if Earlier(other.expires or 0, other.poster, expires, who) then return end
-        if other.poster ~= Me() and Kept(other) then return end      -- one we put gold on or claimed stays
+        if expires - LASTS < now - TOGETHER then return end
     end
     if not other and OpenCount(s) >= MAX_OPEN then return end
     local c = Tally(s.posted, who, now)
@@ -489,6 +497,11 @@ local function OnOrder(who, f)
             Close(other, "x", now)
             other.rev, other.lostTo = other.rev + 1, who
             SayOrder(other)
+        elseif other.pot and other.pot[Me()] then
+            -- one we put gold on comes down for us too, and its card says who was first, as ours would: no gold has
+            -- moved, a pledge is a promise, and the gold can go on the one that stays (Daniel's review, point 2)
+            Close(other, "x", now)
+            other.lostTo = who
         else
             s.orders[Key(other.poster, other.id)] = nil
         end

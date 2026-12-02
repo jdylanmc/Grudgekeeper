@@ -7127,10 +7127,19 @@ controlled("public orders: 3 open per poster, and one order on a player - the on
     W.hearBoard("Peer One", order(GK, { id = 12, name = "Hunted Orc", expires = first + 60 }))
     eq(#GK.PublicOrdersOn("Hunted Orc"), 1, "a second poster adds gold to the one up")
     eq(GK.PublicOrdersOn("Hunted Orc")[1].poster, EDVARD)
-    -- one posted earlier, heard later: it takes the place of the later one, so every board ends with the same
+    -- one that says it went up before Edvard's, eight hours ago, heard only now: the one up stays (Daniel's review on
+    -- #47, point 1: a sender sets its own expiry), and so does it against his "runs out in a second"
     W.hearBoard("Peer Two", order(GK, { id = 13, name = "Hunted Orc", expires = first - 60 }))
+    W.hearBoard("Peer Three", order(GK, { id = 15, name = "Hunted Orc", expires = time() + 1 }))
     eq(#GK.PublicOrdersOn("Hunted Orc"), 1)
-    eq(GK.PublicOrdersOn("Hunted Orc")[1].poster, "Peer Two", "the one posted first")
+    eq(GK.PublicOrdersOn("Hunted Orc")[1].poster, EDVARD, "older than two posted at once: the one up stays")
+    -- two posted at once: the one that went up first takes the place of the other, so every board ends with the same
+    W.hearBoard("Peer Three", order(GK, { id = 16, name = "Fresh Orc", expires = time() + 48 * 3600 }))
+    W.hearBoard("Peer Four", order(GK, { id = 17, name = "Fresh Orc", expires = time() + 48 * 3600 - 120 }))
+    eq(#GK.PublicOrdersOn("Fresh Orc"), 1)
+    eq(GK.PublicOrdersOn("Fresh Orc")[1].poster, "Peer Four", "the one posted first")
+    W.hearBoard("Peer Five", order(GK, { id = 18, name = "Fresh Orc", expires = time() + 48 * 3600 }))
+    eq(GK.PublicOrdersOn("Fresh Orc")[1].poster, "Peer Four", "one posted after it, at once: the first still stays")
     -- posting where one is up: the gold goes on it
     GK.char.foes["Hunted Orc"] = { k = 0, d = 1, hits = {}, last = time(), lastDeath = time() - 60 }
     eq(select(2, GK.PublicCanPost({ key = "Hunted Orc", rf = "Orc", l = 52 })), "Someone has one on them: add your gold to it.")
@@ -7147,6 +7156,29 @@ end, {
     { "the first stays", "    if exp ~= exp2 then return exp < exp2 end", "    if exp ~= exp2 then return exp > exp2 end", PO },
     { "ours withdrawn", "            other.rev, other.lostTo = other.rev + 1, who", "            other.rev = other.rev + 1", PO },
     { "posting", '    if OpenOn(s, key, me) then return false, "Someone has one on them: add your gold to it." end', "", PO },
+    { "two at once", "        if expires - LASTS < now - TOGETHER then return end\n", "", PO },
+})
+
+-- One we put gold on is weighed as any other (Daniel's review on #47, point 2; the owner, 2026-12-02: "bygg a og 2"):
+-- kept for its backers alone, their board and everyone else's showed two orders on one player. It comes down for them
+-- too, and says who was first (SayAll says pledges on open orders only). Fails without it: Edvard's order stayed on our
+-- board alone.
+controlled("public orders: one we backed comes down when one posted at once went up first, and says who was first", function()
+    local GK = boardOn()
+    local now = time()
+    W.hearBoard(EDVARD, order(GK, { id = 21, name = "Fresh Orc", expires = now + 48 * 3600 }))
+    assert(GK.PublicPledge(EDVARD, 21, 50000))
+    W.hearBoard(KARI, order(GK, { id = 22, name = "Fresh Orc", expires = now + 48 * 3600 - 60 }))
+    eq(#GK.PublicOrdersOn("Fresh Orc"), 1, "one order on them, as on every client")
+    eq(GK.PublicOrdersOn("Fresh Orc")[1].poster, KARI, "the one posted first")
+    local backed = held(GK, EDVARD, 21)
+    assert(backed, "the one we backed is kept, to say why it came down")
+    eq(backed.state, "x", "withdrawn for us too")
+    eq(backed.lostTo, KARI, "and who was first")
+end, {
+    { "every client", "        if expires - LASTS < now - TOGETHER then return end\n",
+      "        if expires - LASTS < now - TOGETHER then return end\n        if other.poster ~= Me() and Kept(other) then return end\n", PO },
+    { "who was first", "            Close(other, \"x\", now)\n            other.lostTo = who\n", "            s.orders[Key(other.poster, other.id)] = nil\n", PO },
 })
 
 -- Never on someone more than 10 levels below the poster (rule 2.9, 2026-12-01): by the levels the order carries, and

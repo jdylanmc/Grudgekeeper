@@ -49,6 +49,11 @@ to this file.
     who wants them adds gold to it (2.8). Where two go up at once, every client keeps the one posted first, and a
     poster whose order lost sees it withdrawn, saying who was first. **Picked** (the owner, 2026-12-01: until then 3
     posters could each have one on a target)
+    "At once" is within 5 minutes of each other, by when each order says it went up. An order that says it went up
+    earlier than that never takes the place of the one a client holds, since a sender sets its own expiry and could say
+    "a second before the one up". A backer's client weighs an order it put gold on like any other, and a backer whose
+    order lost sees it withdrawn too, saying who was first. **Picked** (the owner, 2026-12-02: "bygg a og 2", on
+    Daniel's review of #47, points 1 and 2)
 2.7 After a claimed kill, nobody can post the same target for 24 hours.
 2.8 To add gold to an order that is already up, the order's side decides. Post a kill order lists the open orders
     first (#31).
