@@ -61,7 +61,8 @@ leaderboard, and kill orders with a bounty on them.
   letter and the mailbox's card, and decides: **Mark as paid** or **I won't pay**. Refusals show on both the payer
   and the hunter, as counts of the past week. Leaderboard, **Public** ranks this week's points as each player says
   them. **Hide** on a public card drops a player, or every order on a target; Settings, Public board lists them with
-  Unhide. While the board is on, each page's title says who sees it: GUILD ONLY, PUBLIC or ONLY YOU.
+  Unhide. Every message carries the sender's level, and one whose level can't be true - lower than before, higher than
+  anyone levels in the time since, or more than one from what your game shows on them - is hidden the same way. While the board is on, each page's title says who sees it: GUILD ONLY, PUBLIC or ONLY YOU.
 - At a mailbox a card beside it lists the bounties you owe - each hunter and their part, in coins - in the game's
   mail window or another addon's, such as TSM's. **Fill in mail** writes the letter in the game's own window (hover
   it to see the letter first), and you press Send. Gold you mail or trade someone you owe marks it paid by itself;

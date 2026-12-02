@@ -72,7 +72,8 @@ to this file.
 3.6 A claimer more than 10 levels under the target is shown in red. Witnesses that far under don't count. The level
     counts as your own client sees it, and against the level history (5.3). (14) **Agreed** (the owner's draft, Daniel
     agrees, 2026-12-01). Built in #47: the claim's row and card in red, the card saying both levels and the gap, as
-    the claim and the order say them, and never as proof. Not built: witnesses, the level history. Open: the rate.
+    the claim and the order say them, and never as proof. The level history is built (5.3, 2026-12-02), so a level
+    that can't be true hides its sender before the red is drawn. Not built: witnesses.
 3.7 A hunter says their claim again with their own orders, every quarter of an hour, until its poster says it is
     paid or the order would have run out. So a poster who was away when it was claimed hears it when back, gets its
     letter and owes as anyone with gold on it. A client that has the order closed reads a repeat as nothing, so it
@@ -115,10 +116,17 @@ to this file.
     - the level goes down;
     - it rises faster than anyone levels in the time since the sender was last heard;
     - it is more than one level away from what your own client sees on that player.
-    The owner's idea, 2026-11-30; open: the rate. **Draft**
+    The rate: a level takes at least 3 minutes below level 20 and 10 minutes from 20, and two levels can come at once
+    (one about to be made when the sender was last heard, and a pile of quests handed in). Roomy on purpose: nobody has
+    measured how fast a 60 can carry someone on Forever, and it can be tightened after the beta. A message with no
+    level is not read. A claim said again carries the level at the kill (3.7), so it is held only to the upper bounds.
+    **Picked** (the owner's idea, 2026-11-30; the rate 2026-12-02: "Build it now", on "omtrent ett level per 3
+    minutter under level 20 og ett per 10 minutter over"). Built in #47: your own client keeps the levels of 300
+    senders and hides a liar for you (5.4, 5.5).
 5.4 A lie no honest client can make hides the sender: a wrong seal or proof, or a broken level or score bound. A
     guildie's client that catches one hides the sender for the whole guild, at most 5 a day from one guildie. The
-    hiding rests on a GUID that stays the same, check (h).
+    hiding rests on a GUID that stays the same, check (h). Built for the level (2026-12-02): your own client hides the
+    sender; the guild-wide part waits on (h).
 5.5 Hide this player drops everything from that player before it is read. It holds up to 200 names. Settings,
     Public lists them, the one hidden last first, each with Unhide.
 5.6 Trust you earn is never sent. Your client remembers players whose claims matched what you or your guild saw:
