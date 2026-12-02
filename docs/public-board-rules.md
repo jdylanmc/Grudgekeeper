@@ -61,7 +61,7 @@ to this file.
     There is no button to claim by hand.
 3.2 There is no Confirm button. The poster's client checks a claim's proof against the target's GUID, and the order
     closes on the earliest right claim. Until then, claims keep coming. (13) **Agreed** (the owner's draft, Daniel
-    agrees, 2026-12-01). Open, Daniel's question: what happens while the poster is offline.
+    agrees, 2026-12-01). Daniel's question, what happens while the poster is offline, is answered by 3.7.
 3.3 Witnesses are other Grudgekeepers near the death, outside the claimer's group and guild, who say they saw it.
     They count only when heard within 15 s of the claim, and at most 3 per order.
     Every order carries a seal, and every claim and witness carries a proof. Both are hashes that only someone who has
@@ -100,8 +100,8 @@ to this file.
     always be taken back, and paying after takes a refusal back. A share and a floor, not a number: 3 refused of 30,
     against hunters who lied, is no lock; 3 of 4 is. Hunters are never locked by disputes: refusing together must not
     shut an honest one out. **Picked** (the owner, 2026-12-01: "hva med bounty lock hvis du har X disputes?", then
-    "bygge"); with Daniel to weigh. 4.4's own-client lock stays beside it: one for the debt left unanswered, this one
-    for refusing too much.
+    "bygge"); Daniel: sounds good (to the owner, the same evening). 4.4's own-client lock stays beside it: one for the
+    debt left unanswered, this one for refusing too much.
 4.7 A public order's card says how its poster has paid out this past week, as your own client heard it: of their
     orders claimed more than a day ago or marked paid, how many they marked paid. Never sent. **Picked** (the owner,
     2026-12-01)
@@ -161,7 +161,8 @@ to this file.
 7.5 The near warning: the guild's row stays on Warnings, and the public row goes on the Public page, off by default.
     It has the guild row's sound, at most once in ten minutes for each target, and says nothing for an order whose
     poster you hid, or for a target the guild's order or your Death Note already warns about.
-    (10) **Draft**
+    (10) **Picked** (the owner, 2026-12-01); built in #47. Daniel agrees, and asks that the guild's and the public warning
+    look different at a glance: design open.
 
 ## 8. The channel, and sending
 
