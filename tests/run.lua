@@ -7089,6 +7089,119 @@ end, {
     { "a skull", "and p > 0 and t > 0 and", "and", PO },
 })
 
+-- The level history (rule 5.3; the owner, 2026-12-02: "Build it now"). Every message carries its sender's level, and a
+-- level no honest client says hides the sender (rule 5.4). These read the real messages, W, G, K and D as peers make
+-- them, not the positions Public.lua reads them from. Fails without it: every level was believed.
+controlled("public: a level said lower than before hides the sender; a claim said again at the kill's level does not", function()
+    local GK = boardOn()
+    for id = 1, 3 do W.hearBoard(KARI, order(GK, { id = id, name = nameOf("Orc", id), ml = 50 })) end
+    W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 2, 10000, 44))
+    W.advance(3600)
+    W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 3, 10000, 47))
+    -- his claim on order 1, made at 44 and said again since (PublicOrders.lua SayAll)
+    W.hearBoard(EDVARD, signed(GK, "K", 1, KARI, 1, 44))
+    eq(held(GK, KARI, 1).hunter, EDVARD, "a claim at the kill's level is read")
+    eq(GK.PublicHidden(EDVARD), false)
+    W.hearBoard(EDVARD, signed(GK, "D", 1, KARI, 2, EDVARD, 1, 46))
+    eq(GK.PublicHidden(EDVARD), true, "46 after 47")
+    eq(GK.PublicStatus().stats.levelLie, 1)
+    W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 3, 0, 47))
+    eq(held(GK, KARI, 3).pot[EDVARD].c, 10000, "nothing of his is read after")
+end, {
+    { "down", "        if not claim and said < top then return false end\n", "" },
+    { "a claim's own level", 'local claim = letter == "K"', "local claim = false" },
+    { "hidden", "        GK.PublicHide(who)\n", "" },
+})
+
+controlled("public: a level that rises faster than anyone levels hides the sender: 3 minutes a level below 20, 10 from it", function()
+    local GK = boardOn()
+    W.hearBoard(KARI, order(GK, { id = 1, name = nameOf("Orc", 1), l = 15, ml = 10 }))
+    W.advance(60)
+    W.hearBoard(KARI, order(GK, { id = 2, name = nameOf("Orc", 2), l = 15, ml = 12 }))
+    eq(GK.PublicHidden(KARI), false, "two at once: about to make the next, and a pile of quests handed in")
+    W.advance(60)
+    -- from 12 a minute ago a 13 would be fine; from 10 two minutes ago it is not, and 10 is what she is measured from
+    W.hearBoard(KARI, order(GK, { id = 3, name = nameOf("Orc", 3), l = 15, ml = 13 }))
+    eq(GK.PublicHidden(KARI), true, "a third two minutes after the first")
+    W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 1, 10000, 30))
+    W.advance(25 * 60)
+    W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 2, 10000, 34))
+    eq(GK.PublicHidden(EDVARD), false, "two at once, and two more in 25 minutes")
+    W.advance(4 * 60)
+    W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 1, 20000, 35))
+    eq(GK.PublicHidden(EDVARD), true, "a fifth before half an hour is up")
+    -- a message with no level is not read, and hides nobody: an honest client always has its own
+    W.hearBoard("Peer One", order(GK, { id = 1, name = nameOf("Orc", 5), ml = "" }))
+    eq(held(GK, "Peer One", 1), nil, "no level: not read")
+    eq(GK.PublicStatus().stats.noLevel, 1)
+    eq(GK.PublicHidden("Peer One"), false)
+end, {
+    { "the rate", "        if now >= t and said > Reachable(l, now - t) then return false end\n", "" },
+    { "measured from", "said + BURST <= Reachable(l, now - t) then", "true then" },
+    { "10 minutes from 20", "local LOW_LEVELS = 20", "local LOW_LEVELS = 100" },
+    { "no level", "    if not said or said < 1 then return nil end\n", "    if not said then return true end\n" },
+})
+
+controlled("public: a level more than one away from what our own client shows hides the sender", function()
+    local GK = boardOn()
+    local levels = {}
+    _G.UnitLevel = function(unit) return unit == "player" and 60 or levels[unit] end
+    local ok, err = pcall(function()
+        W.units.target, levels.target = KARI, 40
+        W.hearBoard(KARI, order(GK, { id = 1, name = nameOf("Orc", 1), l = 40, ml = 41 }))
+        eq(GK.PublicHidden(KARI), false, "one up: she may have made it since")
+        W.units.mouseover, levels.mouseover = EDVARD, 30
+        W.hearBoard(EDVARD, signed(GK, "K", 1, KARI, 1, 25))
+        eq(GK.PublicHidden(EDVARD), false, "a claim said again at the kill's level")
+        W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 1, 10000, 28))
+        eq(GK.PublicHidden(EDVARD), true, "two below what we see")
+        _G.IsInGroup = function() return true end
+        W.units.party2, levels.party2 = "Peer One", 20
+        W.hearBoard("Peer One", signed(GK, "G", 1, KARI, 1, 10000, 22))
+        eq(GK.PublicHidden("Peer One"), true, "two above, in our group")
+        W.units.target, levels.target = "Peer Two", -1     -- far above us: the game shows "??"
+        W.hearBoard("Peer Two", signed(GK, "G", 1, KARI, 1, 10000, 60))
+        eq(GK.PublicHidden("Peer Two"), false, "a skull says nothing")
+    end)
+    _G.IsInGroup = nil
+    if not ok then error(err, 0) end
+end, {
+    { "what we see", "    if seen and (said > seen + 1 or (not claim and said < seen - 1)) then return false end\n", "" },
+    { "below what we see", " or (not claim and said < seen - 1)", "" },
+    { "the group", "    if IsInGroup and IsInGroup() then\n", "    if false then\n" },
+    { "a skull", "    return (l and l > 0) and l or nil\n", "    return l\n" },
+})
+
+controlled("public: the level history is kept in the saved file, 300 senders, the one heard longest ago going first", function()
+    local GK = boardOn()
+    W.hearBoard(KARI, order(GK, { id = 1, name = nameOf("Orc", 1), ml = 50 }))
+    W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 1, 10000, 20))
+    local GK2 = boardOn({ db = GK.db })
+    W.advance(GK.DAY)
+    W.hearBoard(EDVARD, signed(GK2, "G", 1, KARI, 1, 20000, 45))
+    eq(GK2.PublicHidden(EDVARD), false, "a day later: anything up")
+    W.hearBoard(KARI, signed(GK2, "G", 1, EDVARD, 1, 10000, 49))
+    eq(GK2.PublicHidden(KARI), true, "lower than she said in the session before")
+    -- 300 senders kept: the 301st takes the place of the one heard longest ago
+    for i = 1, 298 do
+        W.hearBoard(nameOf("Peer", i), signed(GK2, "G", 1, KARI, 1, 10000, 30))
+        W.advance(0.6)              -- 120 a minute from everyone together
+    end
+    eq(count(GK2.db.publicLevels), 300)
+    W.advance(3601)                 -- the budgets' own 300 let go of those quiet for an hour
+    W.hearBoard("Peer Last", signed(GK2, "G", 1, KARI, 1, 10000, 30))
+    eq(count(GK2.db.publicLevels), 300)
+    -- Kari was last heard in the session before: her lie keeps nothing of what it said
+    eq(GK2.db.publicLevels[KARI], nil, "Kari, heard longest ago, went")
+    assert(GK2.db.publicLevels["Peer Last"], "the new one is kept")
+    assert(GK2.db.publicLevels[EDVARD], "Edvard, heard a day later, stays")
+end, {
+    { "kept", "    GK.db.publicLevels = type(GK.db.publicLevels) == \"table\" and GK.db.publicLevels or {}\n    local list = GK.db.publicLevels\n",
+      "    local list = {}\n" },
+    { "the cap", "        if n >= MAX_LEVELS and oldKey then list[oldKey] = nil end\n", "" },
+    { "heard longest ago", "if not oldest or at2 < oldest then", "if not oldest or at2 > oldest then" },
+})
+
 --- The public board's pages (UI/PublicBoard.lua) over a booted board, with stand-ins for what other UI files give it.
 local function boardPages(GK)
     GK.Ago = GK.Ago or function() return "3 days ago" end
@@ -7267,20 +7380,20 @@ controlled("public orders: the refusal lock - 3 refused and over half of it, on 
     end
     -- one refused of one: all of it, but under the floor
     W.hearBoard("Peer Eight", signed(GK, "D", 1, "Peer Four", 2, "Peer Two", 1, 40))
-    W.hearBoard("Peer Eight", order(GK, { id = 1, name = nameOf("Orc", 20) }))
+    W.hearBoard("Peer Eight", order(GK, { id = 1, name = nameOf("Orc", 20), ml = 40 }))
     assert(held(GK, "Peer Eight", 1), "1 refused of 1: under the floor, no lock")
     -- Edvard refuses three of the four he owed; Gærd three of her six
     for id = 1, 2 do W.hearBoard(EDVARD, signed(GK, "D", 1, KARI, id, "Peer One", 1, 40)) end
-    W.hearBoard(EDVARD, order(GK, { id = 8, name = nameOf("Orc", 8) }))
+    W.hearBoard(EDVARD, order(GK, { id = 8, name = nameOf("Orc", 8), ml = 40 }))
     assert(held(GK, EDVARD, 8), "2 refused of 4: no lock")
     W.hearBoard(EDVARD, signed(GK, "D", 1, KARI, 3, "Peer One", 1, 40))
-    W.hearBoard(EDVARD, order(GK, { id = 9, name = nameOf("Orc", 9) }))
+    W.hearBoard(EDVARD, order(GK, { id = 9, name = nameOf("Orc", 9), ml = 40 }))
     eq(held(GK, EDVARD, 9), nil, "3 refused of 4: his new order is not taken")
     W.hearBoard("Peer Five", order(GK, { id = 1, name = nameOf("Orc", 15) }))
     W.hearBoard(EDVARD, signed(GK, "G", 1, "Peer Five", 1, 10000, 40))
     eq(held(GK, "Peer Five", 1).pot[EDVARD], nil, "...nor new gold")
     for id = 1, 3 do W.hearBoard(PEER6, signed(GK, "D", 1, KARI, id, "Peer One", 1, 40)) end
-    W.hearBoard(PEER6, order(GK, { id = 10, name = nameOf("Orc", 10) }))
+    W.hearBoard(PEER6, order(GK, { id = 10, name = nameOf("Orc", 10), ml = 40 }))
     assert(held(GK, PEER6, 10), "3 refused of 6: not more than half, no lock")
 end, {
     { "the share", "return refused >= REFUSE_MIN and refused * 2 > owed, refused, owed",
@@ -7428,13 +7541,13 @@ controlled("public orders: a pledge is at most 10g, from at most 10 backers, nev
     local o = held(GK, KARI, 1)
     W.hearBoard(EDVARD, signed(GK, "G", 1, KARI, 1, 100001, 40))
     eq(o.pot[EDVARD], nil, "over 10g")
-    W.hearBoard(KARI, signed(GK, "G", 1, KARI, 1, 5000, 40))
+    W.hearBoard(KARI, signed(GK, "G", 1, KARI, 1, 5000, 50))
     eq(o.pot[KARI], nil, "the poster's own")
     for i = 1, 11 do W.hearBoard(nameOf("Peer", i), signed(GK, "G", 1, KARI, 1, 1000, 40)) end
     local n = 0
     for _ in pairs(o.pot) do n = n + 1 end
     eq(n, 10, "ten backers")
-    W.hearBoard(EDVARD, signed(GK, "K", 1, KARI, 1, 45))
+    W.hearBoard(EDVARD, signed(GK, "K", 1, KARI, 1, 40))
     W.hearBoard(nameOf("Peer", 1), signed(GK, "G", 1, KARI, 1, 9000, 40))
     eq(o.pot[nameOf("Peer", 1)].c, 1000, "after the claim, nothing changes")
 end, {

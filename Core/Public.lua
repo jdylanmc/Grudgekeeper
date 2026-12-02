@@ -14,8 +14,10 @@
 -- Receiving (rule 8.5; the design's "What a receiver does", 1): our own echo, hidden players and anyone over budget are
 -- dropped before anything is read: 10 messages a minute and 60 an hour from one sender (over either, not heard again
 -- this session) and 120 a minute in all. Then the sum, then the message's letter decides who reads it; an unknown
--- letter is ignored. The sender is the server's name, the only identity there is (rule 5.1).
--- Worst case it makes us keep: 300 senders' counters, 200 hidden names (saved), 30 messages waiting and our last 20.
+-- letter is ignored. The sender is the server's name, the only identity there is (rule 5.1). Last the sender's level,
+-- against what they said before and what our client sees on them (rule 5.3): a lie hides them.
+-- Worst case it makes us keep: 300 senders' counters, 200 hidden names (saved), 300 senders' levels (saved), 30
+-- messages waiting and our last 20.
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")
 
@@ -54,7 +56,7 @@ if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.Register
 
 local state = { index = 1, joined = false, tries = 0, moves = {} }
 local stats = { sent = 0, throttled = 0, dropped = 0, tooLong = 0, failed = 0, heard = 0, echo = 0, hidden = 0,
-    muted = 0, overAll = 0, overSenders = 0, badSum = 0, unknown = 0 }
+    muted = 0, overAll = 0, overSenders = 0, badSum = 0, unknown = 0, noLevel = 0, levelLie = 0 }
 local queue, lastSent = {}, {}
 local nextAt, pumping = 0, false
 local senders, senderCount = {}, 0
@@ -509,6 +511,106 @@ local function Split(text)
     return out
 end
 
+-- ---------------------------------------------------------------------------
+-- The level history (rule 5.3)
+-- ---------------------------------------------------------------------------
+-- Every message carries its sender's own level, and a level no honest client says hides the sender (rule 5.4): lower
+-- than they said before, higher than anyone levels in the time since we heard them, or more than one level from what
+-- our own client shows on them. A message with no level is not read: an honest client always has its own. The rate is
+-- roomy on purpose (the owner, 2026-12-02: "Build it now", on "omtrent ett level per 3 minutter under level 20 og ett
+-- per 10 minutter over"): nobody has measured how fast a 60 can drag someone through a dungeon on Forever, and too
+-- tight a rate hides honest players. It can be tightened after the beta.
+-- Where each letter carries it (PublicOrders.lua, PublicScores.lua). A claim said again (K) carries the level at the
+-- kill, which may be below the hunter's now (SayAll), so a K is held to the upper bounds only and never kept.
+local LEVEL_AT = { W = 16, G = 6, K = 5, D = 7, L = 3 }
+local LOW_LEVELS = 20                   -- a level below this takes at least LOW_RATE seconds, from it HIGH_RATE
+local LOW_RATE, HIGH_RATE = 3 * 60, 10 * 60
+-- Levels that can come at once: the next one, which they may have been about to make when we heard them, and one more
+-- for a pile of quests handed in together.
+local BURST = 2
+local MAX_LEVELS = 300                  -- senders whose level is kept; a full list lets the one heard longest ago go
+local LOOK_AT = { "target", "mouseover", "focus" }
+
+--- The highest level a player said to be at level l can have after secs seconds.
+local function Reachable(l, secs)
+    l = l + BURST
+    while l < 100 do
+        local cost = l < LOW_LEVELS and LOW_RATE or HIGH_RATE
+        if secs < cost then break end
+        secs, l = secs - cost, l + 1
+    end
+    return math.min(l, 100)
+end
+
+--- What we keep of a sender: the level we measure from and since when, the highest they said, when we last heard
+--- them. nil for none, or for anything in the saved file that is not that.
+local function LevelRecord(list, who)
+    local r = list[who]
+    if type(r) ~= "table" then return nil end
+    local l, t, top = GK.ValidLevel(r.l), tonumber(r.t), GK.ValidLevel(r.top)
+    if not (l and l > 0 and t and top and top >= l) then return nil end
+    return l, t, top
+end
+
+--- The level our own client shows on this player now, or nil: not in sight, a level the game hides ("??"), or kept
+--- secret. The target, mouseover and focus, then the group.
+local function LevelOn(unit, who)
+    if GK.UnitKey(unit) ~= who then return nil end
+    local l = UnitLevel(unit)
+    if GK.Secret(l) then return nil end
+    l = GK.ValidLevel(l)
+    return (l and l > 0) and l or nil
+end
+
+local function SeenLevel(who)
+    for _, unit in ipairs(LOOK_AT) do
+        local l = LevelOn(unit, who)
+        if l then return l end
+    end
+    if IsInGroup and IsInGroup() then
+        local raid = IsInRaid and IsInRaid()
+        for i = 1, raid and 40 or 4 do
+            local l = LevelOn((raid and "raid" or "party") .. i, who)
+            if l then return l end
+        end
+    end
+    return nil
+end
+
+--- Is the level this message carries one an honest client says? false: a lie. nil: no level at all. true: and kept,
+--- unless it is a claim's.
+local function LevelHolds(who, letter, fields, now)
+    local at = LEVEL_AT[letter]
+    if not at then return true end
+    local said = GK.ValidLevel(fields[at])
+    if not said or said < 1 then return nil end
+    local claim = letter == "K"
+    GK.db.publicLevels = type(GK.db.publicLevels) == "table" and GK.db.publicLevels or {}
+    local list = GK.db.publicLevels
+    local l, t, top = LevelRecord(list, who)
+    if l then
+        if not claim and said < top then return false end
+        if now >= t and said > Reachable(l, now - t) then return false end
+    end
+    local seen = SeenLevel(who)
+    if seen and (said > seen + 1 or (not claim and said < seen - 1)) then return false end
+    if claim then return true end
+    -- The new level is what we measure from only when it bounds them at least as tightly as the old one, from now on:
+    -- one said at the top of what the old one allows would hand a liar BURST more levels with every message.
+    if not l or now < t or said + BURST <= Reachable(l, now - t) then l, t = said, now end
+    if list[who] == nil then
+        local n, oldest, oldKey = 0, nil, nil
+        for k, r in pairs(list) do
+            n = n + 1
+            local at2 = type(r) == "table" and tonumber(r.at) or 0
+            if not oldest or at2 < oldest then oldest, oldKey = at2, k end
+        end
+        if n >= MAX_LEVELS and oldKey then list[oldKey] = nil end
+    end
+    list[who] = { l = l, t = t, top = math.max(top or said, said), at = now }
+    return true
+end
+
 --- One message off the channel. The sender is the server's; every other word in it is the sender's own.
 function GK.PublicReceive(prefix, text, chatType, sender)
     if prefix ~= PREFIX or chatType ~= "CHANNEL" or not Active() then return end
@@ -542,6 +644,15 @@ function GK.PublicReceive(prefix, text, chatType, sender)
     local fn = handlers[fields[1]]
     if not fn then
         stats.unknown = stats.unknown + 1
+        return
+    end
+    local holds = LevelHolds(who, fields[1], fields, time())
+    if holds == nil then
+        stats.noLevel = stats.noLevel + 1
+        return
+    elseif not holds then
+        stats.levelLie = stats.levelLie + 1
+        GK.PublicHide(who)
         return
     end
     fn(who, fields)

@@ -1437,7 +1437,8 @@ end
 -- (GK.PublicReceive), so what a receiver believes is the same as for a real one, and nothing is sent. One order is on
 -- your target when that is an enemy player, so its nameplate brings the near warning; one has backers, one is
 -- claimed, and six players are on the week's leaderboard beside you. Typed again, or at a logout or reload, the
--- board's orders, rows and hidden players are put back as they were - and with them whatever real ones came meanwhile.
+-- board's orders, rows, hidden players and levels heard are put back as they were - and with them whatever real ones
+-- came meanwhile.
 -- ---------------------------------------------------------------------------
 do
     local PREFIX = GK.PUBLIC_PREFIX or "GKBoardB"       -- the board's own (Public.lua)
@@ -1464,6 +1465,7 @@ do
         if not before then return end
         GK.db.publicOrders, GK.db.publicScores, GK.db.publicHidden = before.orders, before.scores, before.hidden
         GK.db.publicHiddenOn = before.hiddenOn
+        GK.db.publicLevels = before.levels          -- the made-up players' levels go with them (rule 5.3)
         before = nil
         GK.Changed()
         print(GK.TAG .. ": the public board is back as it was before /grudge debug board.")
@@ -1488,7 +1490,9 @@ do
         -- L;1;level;class;weekId;points;kills;assists;deaths;side - within the guild's bounds and an hour's growth
         local week = GK.WeekId()
         for _, p in ipairs(PLAYERS) do
-            Hear(p[1], "L", 1, p[2], p[3], week, p[4], p[5], p[6], p[7], side)
+            -- Tova's row at the level her order said: two levels at once from one player is a lie (rule 5.3)
+            local level = p[1] == "Tova Stormsong" and tl or p[2]
+            Hear(p[1], "L", 1, level, p[3], week, p[4], p[5], p[6], p[7], side)
         end
         GK.Changed()
     end
@@ -1501,7 +1505,7 @@ do
             return
         end
         before = { orders = Copy(GK.db.publicOrders), scores = Copy(GK.db.publicScores),
-            hidden = Copy(GK.db.publicHidden), hiddenOn = Copy(GK.db.publicHiddenOn) }
+            hidden = Copy(GK.db.publicHidden), hiddenOn = Copy(GK.db.publicHiddenOn), levels = Copy(GK.db.publicLevels) }
         Fill()
         print(GK.TAG .. ": a made-up public board is up: Kill orders and Leaderboard, Public. Nothing was sent. "
             .. "/grudge debug board again puts the real one back.")
