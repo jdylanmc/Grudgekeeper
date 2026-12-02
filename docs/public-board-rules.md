@@ -72,7 +72,9 @@ to this file.
     They count only when heard within 15 s of the claim, and at most 3 per order.
     Every order carries a seal, and every claim and witness carries a proof. Both are hashes that only someone who has
     had the target on screen can make. (12) **Agreed** (the owner's draft, Daniel agrees, 2026-12-01): a matching
-    proof shows only that the claimer had the target on screen, so no text calls it confirmed. Waits on check (h).
+    proof shows only that the claimer had the target on screen, so no text calls it confirmed. Not built. Check (h)
+    holds for a player's own GUID: four of the owner's characters kept one GUID each over up to three days and 14
+    zones (the probe's log, 2026-12-02). Whether two clients see the same GUID for one player waits on a try with two.
 3.4 One hunter makes at most 3 claims an hour and 10 a day.
 3.5 One kill takes an order off the board. The board never pays twice for killing the same player at their corpse.
 3.6 A claimer more than 10 levels under the target is shown in red. Witnesses that far under don't count. The level
@@ -138,8 +140,8 @@ to this file.
     senders and hides a liar for you (5.4, 5.5).
 5.4 A lie no honest client can make hides the sender: a wrong seal or proof, or a broken level or score bound. A
     guildie's client that catches one hides the sender for the whole guild, at most 5 a day from one guildie. The
-    hiding rests on a GUID that stays the same, check (h). Built for the level (2026-12-02): your own client hides the
-    sender; the guild-wide part waits on (h).
+    hiding rests on a GUID that stays the same, check (h), which holds for a player's own GUID (3.3). Built for the
+    level (2026-12-02): your own client hides the sender; the guild-wide part is not built.
 5.5 Hide this player drops everything from that player before it is read. It holds up to 200 names. Settings,
     Public lists them, the one hidden last first, each with Unhide.
 5.6 Trust you earn is never sent. Your client remembers players whose claims matched what you or your guild saw:
