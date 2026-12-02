@@ -5576,6 +5576,73 @@ test("settings: no chapter is taller than its page, no line's controls meet, and
     end
 end)
 
+-- FRIZQT__.TTF's advance per character in pixels at 11, 12 and 13, from the space (32) to "~" (126), read from the font
+-- with PIL (2026-12-02): per character they sum to a whole line's width exactly. The game draws FRIZQT about 11% wider
+-- than that (the shared brief: an offline render against the owner's screenshots), so a text is held to its room at that.
+local FRIZ = {
+    [11] = { 3,5,7,7,7,9,9,5,4,4,7,7,3,4,3,5,7,7,7,7,7,7,7,7,7,7,3,3,7,7,7,6,10,8,7,8,8,6,5,9,8,3,3,7,6,11,9,10,7,10,6,7,6,8,7,11,8,7,7,4,4,4,6,6,6,6,7,6,7,7,4,8,7,3,3,6,3,11,7,8,7,7,4,6,4,7,6,9,6,6,6,4,6,4,8 },
+    [12] = { 3,5,8,8,7,10,10,5,4,4,9,8,3,5,3,5,8,8,8,8,8,8,8,8,8,8,3,3,7,8,7,6,10,9,8,9,9,6,5,10,9,3,3,8,6,12,9,11,7,11,7,7,7,8,8,12,9,7,8,4,4,4,6,6,6,7,7,7,8,7,4,9,7,3,3,6,3,11,7,8,8,8,4,6,4,7,7,10,7,7,6,4,7,4,8 },
+    [13] = { 3,5,9,8,8,10,11,5,4,5,9,8,3,5,3,6,8,8,8,8,8,8,8,8,8,8,3,3,8,8,8,7,12,10,9,9,10,8,7,10,10,4,3,9,8,13,11,12,8,12,9,8,7,10,9,13,9,9,9,5,5,4,7,7,7,7,8,7,8,8,4,9,7,3,3,7,3,11,7,9,8,8,4,7,5,7,7,11,7,7,7,4,7,4,9 },
+}
+local GAME_WIDER = 1.11
+
+--- How wide the game draws s in FRIZQT at that size; a byte past ASCII as wide as the widest letter.
+local function Wide(s, size)
+    local t, w = FRIZ[size], 0
+    for i = 1, #s do w = w + (t[s:byte(i) - 31] or t[46]) end
+    return w * GAME_WIDER
+end
+
+--- How many lines s wraps to in a room that wide, a word at a time as the game wraps it.
+local function Lines(s, size, room)
+    local n, line = 1, nil
+    for word in s:gmatch("%S+") do
+        local try = line and (line .. " " .. word) or word
+        if line and Wide(try, size) > room then n, line = n + 1, word else line = try end
+    end
+    return n
+end
+
+-- Words are cut where the game draws them (Options.lua): a help line is one line, cut with "..." past its room, a note
+-- has 40 for two lines, a Quick setup choice's words two lines of 280 beside the dropdown, and a page's intro one line.
+-- The Public board's help ran to 636 of its 526, cut even before the game widens it; One Death Note's help and Their
+-- notes' were cut as the game draws them (found 2026-12-02). Every text is read as the page starts.
+test("settings: every help fits its line, every note and choice its two lines, every intro its one", function()
+    local _, chapters = bootSettings()
+    local cut, looked = {}, 0
+    local function Fits(ch, what, s, size, room, lines)
+        if type(s) == "function" then s = s() end
+        if type(s) ~= "string" or s == "" then return end
+        looked = looked + 1
+        local n = lines == 1 and (Wide(s, size) <= room and 1 or 2) or Lines(s, size, room)
+        if n > lines then
+            cut[#cut + 1] = ("%s, %s: %q is %d wide, past %d line(s) of %d"):format(ch.name, tostring(what), s,
+                math.floor(Wide(s, size)), lines, room)
+        end
+    end
+    for _, ch in ipairs(chapters) do
+        Fits(ch, "intro", ch.intro, 12, 570 - 12, 1)
+        for _, r in ipairs(ch.rows) do
+            if r.kind == "note" then
+                Fits(ch, "a note", r.text, 12, 570 - 20, 2)
+            elseif r.kind == "check" then
+                local room = 570 - (r.child and 30 or 0) - 44           -- TickBox: its words from 40, to 4 short of its end
+                Fits(ch, r.label, r.label, 13, room, 1)
+                Fits(ch, r.label, r.help, 11, room, 1)
+            elseif r.kind == "line" or r.kind == "hidden" then
+                Fits(ch, r.label, r.help, 11, 570 - 20, 1)
+            elseif r.kind == "choice" then
+                Fits(ch, "a choice", r.says, 12, 570 - 280 - 10, 2)
+            elseif r.kind == "pair" then                                  -- PairRow: the left box 276 wide, the right 290
+                Fits(ch, r.left.label, r.left.help, 11, 280 - 4 - 44, 1)
+                Fits(ch, r.right.label, r.right.help, 11, 570 - 280 - 44, 1)
+            end
+        end
+    end
+    assert(#cut == 0, table.concat(cut, "\n"))
+    assert(looked > 60, "only " .. looked .. " texts looked at")
+end)
+
 -- Search (Options.lua, GK.SearchSettings): a row found by its words lands on its own chapter and row.
 test("settings search: every named row is found by its label, on its own page", function()
     local GK, chapters = bootSettings()

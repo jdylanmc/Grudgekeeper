@@ -461,7 +461,7 @@ function GK.SettingsChapters()
         { group = "GENERAL", name = "Death Note", title = "Death Note", intro = "Your own list of the enemies you want dead.",
           rows = {
             Check("deathNoteShared", "One Death Note for all my characters",
-                "Every character of yours on the same side shares the names, your notes and the warning.", false,
+                "Your characters on the same side share the names, your notes and the warning.", false,
                 function(on)
                     if on then GK.DeathNoteTurnedOn() end
                 end),
@@ -492,7 +492,8 @@ function GK.SettingsChapters()
             Shared({ kind = "check", key = "publicBoard", label = "Public board",
               -- the beta said where it is switched on, in a line and no popup (Daniel's beta proposal on #13, point 1;
               -- the owner: "Ja, begge", 2026-12-01)
-              help = "Share kill orders and your weekly score with players outside your guild. In beta: the rules start strict and may change.",
+              -- one line, cut past 526: the first one ran to 636 (2026-12-02), so "and may change" went
+              help = "Share kill orders and your week's score outside the guild. In beta: rules start strict.",
               get = function() return GK.db.publicBoard == true end,
               set = function(on)
                   if GK.SetPublicBoard then GK.SetPublicBoard(on) else GK.db.publicBoard = on or nil end
@@ -533,7 +534,7 @@ function GK.SettingsChapters()
             Pair(Check("menuDeathNote", "Death Note", "Write them in, or take them out."),
                 Check("menuKudos", "Kudos", "Give them kudos, with a tag.")),
             Pair(Check("menuGuild", "Track their guild", "Officers: put their guild on watch."),
-                Check("menuNotes", "Their notes", "When someone has written about them.")),
+                Check("menuNotes", "Their notes", "When someone wrote about them.")),
             Ruled(),
             Note("A line that is off is left out of the menu. With every line off, Grudgekeeper adds nothing to it."),
           } },
