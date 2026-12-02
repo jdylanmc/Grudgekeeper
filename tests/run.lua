@@ -7328,8 +7328,29 @@ controlled("public orders: a poster's record - paid of claimed this past week, a
 end, {
     { "the poster", "    d.rich = RichOrder(o, mine, d, facts)", "", "UI/PublicBoard.lua" },
     { "paid", '            if o.state == "p" then', '            if false then', PO },
-    { "a day", "            elseif o.state == \"c\" and now - (o.closedAt or now) >= PAID_AFTER then",
+    { "a day", "            elseif o.state == \"c\" and age >= PAID_AFTER then",
       "            elseif o.state == \"c\" then", PO },
+})
+
+-- "This past week" is a week (Daniel's review on #47, 2026-12-01, point 4): an order we backed is kept 30 days, and the
+-- poster's record counted all of it. Fails without it: a claim paid eight days ago still read as 1 of 1.
+controlled("public orders: a poster's record counts this past week only, though we keep what we backed a month", function()
+    local GK = boardPages((boardOn()))
+    W.hearBoard(KARI, order(GK, { id = 1, name = nameOf("Orc", 1) }))
+    assert(GK.PublicPledge(KARI, 1, 50000))
+    W.hearBoard(EDVARD, signed(GK, "K", 1, KARI, 1, 45))
+    W.hearBoard(KARI, order(GK, { id = 1, rev = 2, name = nameOf("Orc", 1), state = "p", hunter = EDVARD,
+        expires = time() + 3600 }))
+    local paid, claimed = GK.PublicPosterRecord(KARI)
+    eq(paid, 1, "paid just now")
+    eq(claimed, 1)
+    W.advance(8 * GK.DAY)
+    assert(held(GK, KARI, 1), "we backed it, so it is kept")
+    paid, claimed = GK.PublicPosterRecord(KARI)
+    eq(claimed, 0, "eight days ago is not this past week")
+    eq(paid, 0)
+end, {
+    { "a week", "        if o.poster == poster and age < KEEP_CLOSED then\n", "        if o.poster == poster then\n", PO },
 })
 
 -- Rule 4.4 on the public board (picked 2026-11-30, built 2026-12-01): a share owed 3 days with no answer stops our own

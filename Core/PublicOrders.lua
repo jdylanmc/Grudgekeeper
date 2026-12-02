@@ -706,17 +706,20 @@ function GK.PublicPayerRecord(who)
 end
 
 --- How a poster has paid out lately, as this client heard it (rule 4.7): of their orders claimed more than a day ago or
---- marked paid, how many they marked paid. Their own word (state p), from what we keep: a week of closed orders. Never
+--- marked paid, how many they marked paid. Their own word (state p), from the past week's closed orders. Never
 --- sent, so nobody can make it look better than what we heard. Returns paid, claimed.
 function GK.PublicPosterRecord(poster)
     local s = Store()
     local paid, claimed, now = 0, 0, time()
     if not s then return 0, 0 end
     for _, o in pairs(s.orders) do
-        if o.poster == poster then
+        -- this past week, as the card says: an order we posted, backed or claimed is kept 30 days (KEEP_OURS), and
+        -- counting all we keep said a month under "this past week" (Daniel's review on #47, 2026-12-01)
+        local age = now - (o.closedAt or now)
+        if o.poster == poster and age < KEEP_CLOSED then
             if o.state == "p" then
                 paid, claimed = paid + 1, claimed + 1
-            elseif o.state == "c" and now - (o.closedAt or now) >= PAID_AFTER then
+            elseif o.state == "c" and age >= PAID_AFTER then
                 claimed = claimed + 1
             end
         end
