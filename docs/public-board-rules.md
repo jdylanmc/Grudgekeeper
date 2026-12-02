@@ -94,19 +94,21 @@ to this file.
 4.3 Money that reaches the hunter by mail or in a trade marks the share as paid by itself.
 4.4 A bounty owed for 3 days with no word of paying stops your new orders until it is paid. This is built for the
     guild (#18), and applies on public too. (11) **Picked**. Built on public in #47 (2026-12-01): an answer, paid or
-    I won't pay, lifts it, and only your own client keeps it.
+    I won't pay, lifts it, and only your own client keeps it. Daniel: good, keep it (#15, 2026-12-02).
 4.5 On public, a payer may answer "not convinced". That is kept as a dispute, and never locks anyone. (11) **Picked**
 4.6 A dispute is said on the channel (D) and shows on both, as counts of all: the hunter's claims this past week with
     how many were disputed, and the payer's debts with how many they refused. It is read only from someone who had
     gold on that order before its claim, and only for its hunter, once per sender and order; paying after takes it
     back. **Picked** (the owner, 2026-12-01, on Daniel's proposal: "burde både hunter og den som disputer få mark?" -
-    yes, as counts of totals). Until then disputes were kept in your own saved file and never sent.
+    yes, as counts of totals); Daniel: good (#15, 2026-12-02). Until then disputes were kept in your own saved file
+    and never sent.
 4.8 The refusal lock: a player who refused to pay at least 3 of what they owed this past week, and more than half of
     it, posts and backs no public order, and every client drops a new order or new gold from them; a pledge can
     always be taken back, and paying after takes a refusal back. A share and a floor, not a number: 3 refused of 30,
     against hunters who lied, is no lock; 3 of 4 is. Hunters are never locked by disputes: refusing together must not
     shut an honest one out. **Picked** (the owner, 2026-12-01: "hva med bounty lock hvis du har X disputes?", then
-    "bygge"); Daniel: sounds good (to the owner, the same evening). 4.4's own-client lock stays beside it: one for the
+    "bygge"); Daniel: sounds good (to the owner, the same evening), and in writing: good, 3 and more than half (#15,
+    2026-12-02). 4.4's own-client lock stays beside it: one for the
     debt left unanswered, this one for refusing too much.
 4.7 A public order's card says how its poster has paid out this past week, as your own client heard it: of their
     orders claimed more than a day ago or marked paid, how many they marked paid. Never sent. **Picked** (the owner,
