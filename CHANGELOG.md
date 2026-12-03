@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Done says when, even if you were away.** A kill order got while you were offline showed in Done as got "just now" when you logged in. Now it says when it really happened and takes its place in the list by that, and a kill from before the last week no longer shows up as new, as long as the hunter who got them runs this version. With older versions in the guild it shows the time you heard of it, as before. By dakristia.
+- **Mak'gora is an arena.** The game's map for the Mak'gora arena reads as open world, so a death there could count as a world kill. Grudgekeeper now sleeps in Mak'gora as in a battleground: nothing is counted or told until you are out.
 
 ## 1.15.0
 
