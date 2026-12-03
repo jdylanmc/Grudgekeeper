@@ -275,22 +275,26 @@ local function BoardSays()
 end
 
 --- The players Hide put off the public board (rule 5.5; the design's "Hidden players: the list Hide this player
---- fills, with Unhide"), a page of them at a time, the one hidden last first. Shown with the board off too: they stay
---- hidden, and Unhide is how they come back.
--- Five a page: with the warning above them the page is full (tests/run.lua sums it).
-local HIDDEN_SHOWN, HIDDEN_TOP, HIDDEN_LINE, HIDDEN_FOOT = 5, 46, 26, 30
+--- fills, with Unhide"): how many, and a button to the window that lists them, where one is added or shown again
+--- (PublicBoard.lua). Shown with the board off too: they stay hidden, and Unhide is how they come back.
+-- The list stood on this page, five a page, until the beta's warning needed the room: "gjør listen til et nytt vindu.
+-- en knapp som er "manage hidden players" elns som åpner et lite vindu med liste som man kan legge til og fjerne folk
+-- fra listen" (the owner, 2026-12-03).
 local function HiddenRow()
-    return { kind = "hidden", label = "Hidden players", shown = HIDDEN_SHOWN,
-        height = HIDDEN_TOP + HIDDEN_SHOWN * HIDDEN_LINE + HIDDEN_FOOT,
+    return { kind = "hidden", label = "Hidden players", height = 56, button = "Manage hidden players",
         -- in plain words, and no "None": "hva betyr hidden players none?" (the owner, 2026-12-01)
         help = "You don't see their public orders or their score.",
-        empty = "To stop seeing a player, click Hide on their public order or leaderboard card.",
+        empty = "Nobody hidden. Hide a player here, or on their public order or leaderboard card.",
         list = function() return GK.PublicHiddenList and GK.PublicHiddenList() or {} end,
-        -- a hidden target (on, "Hide this target" on a public order's card, rule 5.7) comes back by its own Unhide
-        unhide = function(who, on)
-            if on then GK.PublicHideOrdersOn(who, false) else GK.PublicHide(who, false) end
-            GK.Changed()
-        end }
+        open = function() if GK.OpenHiddenPlayers then GK.OpenHiddenPlayers() end end }
+end
+
+--- The Public page's warning, at its top: it is a beta, and what that can cost ("vi må være tydelige på at det er
+--- beta og at det kommer til å være problemer osv.", the owner, 2026-12-03; mockup A, the box, picked the same day).
+local function BetaBox()
+    return { kind = "beta", height = 60, tag = "BETA", label = "Expect problems",
+        text = "Only a few players have tried it so far. Orders, claims and scores can go missing, the rules will "
+            .. "change, and the board may be reset. Tell us what goes wrong on CurseForge." }
 end
 
 --- A setting of Sharing that sharing Nothing turns off: unticked, grey and kept for when it is on again.
@@ -486,14 +490,16 @@ function GK.SettingsChapters()
         -- owner, 2026-11-30). One switch, off, for the whole board (rule 1.1, docs/public-board-rules.md), its target near
         -- (rule 7.5) and who you hid (rule 5.5). The seal's row comes with the seal; a row that does nothing yet is not
         -- shown.
-        { group = "GENERAL", name = "Public", title = "Public board",
+        -- BETA by its name in the menu and by the page's title, and the warning over the switch (2026-12-03)
+        { group = "GENERAL", name = "Public", title = "Public board", tag = "BETA",
           intro = "Kill orders and a weekly leaderboard with players on your side outside the guild.",
           rows = {
+            BetaBox(),
             Shared({ kind = "check", key = "publicBoard", label = "Public board",
               -- the beta said where it is switched on, in a line and no popup (Daniel's beta proposal on #13, point 1;
-              -- the owner: "Ja, begge", 2026-12-01)
-              -- one line, cut past 526: the first one ran to 636 (2026-12-02), so "and may change" went
-              help = "Share kill orders and your week's score outside the guild. In beta: rules start strict.",
+              -- the owner: "Ja, begge", 2026-12-01). The box over it says so since 2026-12-03, so "In beta: rules start
+              -- strict" went from this line. One line, cut past 526: the first one ran to 636 (2026-12-02).
+              help = "Share kill orders and your week's score outside the guild.",
               get = function() return GK.db.publicBoard == true end,
               set = function(on)
                   if GK.SetPublicBoard then GK.SetPublicBoard(on) else GK.db.publicBoard = on or nil end
@@ -506,7 +512,7 @@ function GK.SettingsChapters()
             -- "mye tekst som ikke gir mening? ... dårlig skrevet" (the owner, 2026-12-01): what goes out, then how
             -- the claims you won't pay too, since 2026-12-01 (rule 4.6): what goes out has to be all of it. So the level
             -- every message carries (rule 5.3) and the class on the leaderboard's row are named too (2026-12-02). A note
-            -- row is 40 tall, two lines, and the page is full (430 of 430), so "Never where you are" leads the next note:
+            -- row is 40 tall, two lines, and the page was full then (430 of 430), so "Never where you are" leads the next:
             -- in FRIZQT at 12 each note is two lines of 550 even drawn 15% wider (measured offline, 2026-12-02). The
             -- claims you weren't paid for went in with N (rule 4.7, 2026-12-02), and "you put" and "the" came out to fit
             -- the two lines (the width test said 1159 of 1100)
@@ -674,7 +680,7 @@ local CHECKBOX, DROPDOWN = "MinimalCheckboxTemplate", "WowStyle1DropdownTemplate
 local win, chapters
 local current = 1
 local buttons, pages = {}, {}
-local pageTitle, pageIntro, host
+local pageTitle, pageTag, pageIntro, host
 local search, results                    -- the search box over the page, and the page of what it found
 local reopen = false                     -- closed to move things on screen: open again when that is done
 local RefreshPage
@@ -689,6 +695,27 @@ local function Words(parent, size, colour)
     fs:SetJustifyH("LEFT")
     fs:SetWordWrap(false)
     return fs
+end
+
+--- A word in a thin box right after a line of words, as the design's mockup E draws it (BETA, #22): on a row, by a
+--- chapter's name in the menu and by its page's title (2026-12-03). tag:Follow(fs) stands it after fs's words as they
+--- are now; fs given here, it follows at once.
+local function Tag(parent, word, fs)
+    local tag = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    tag:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    tag:SetBackdropBorderColor(TAG_INK[1], TAG_INK[2], TAG_INK[3], 0.7)
+    tag.text = Words(tag, 10, TAG_INK)
+    tag.text:SetPoint("CENTER", 0, 0)
+    tag.text:SetText(word)
+    tag:SetSize((tag.text:GetStringWidth() or 0) + 8, 14)
+    function tag:Follow(words)
+        local wide = (words.GetUnboundedStringWidth and words:GetUnboundedStringWidth()) or words:GetStringWidth() or 0
+        self:SetSize((self.text:GetStringWidth() or 0) + 8, 14)
+        self:ClearAllPoints()
+        self:SetPoint("LEFT", words, "LEFT", wide + 8, 0)
+    end
+    if fs then tag:Follow(fs) end
+    return tag
 end
 
 local function Tip(owner, first, second)
@@ -791,19 +818,7 @@ local function LineRow(parent, y, r, striped)
     local first = r.parts[1]
     if first then f.label:SetWidth(first.x - TEXT_X - 6) end
     f.label:SetText(r.label)
-    if r.tag then
-        -- a word in a thin box right after the label, as the design's mockup E draws it (BETA, #22)
-        f.tag = CreateFrame("Frame", nil, f, "BackdropTemplate")
-        f.tag:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-        f.tag:SetBackdropBorderColor(TAG_INK[1], TAG_INK[2], TAG_INK[3], 0.7)
-        f.tag.text = Words(f.tag, 10, TAG_INK)
-        f.tag.text:SetPoint("CENTER", 0, 0)
-        f.tag.text:SetText(r.tag)
-        f.tag:SetSize((f.tag.text:GetStringWidth() or 0) + 8, 14)
-        local wide = (f.label.GetUnboundedStringWidth and f.label:GetUnboundedStringWidth())
-            or f.label:GetStringWidth() or 0
-        f.tag:SetPoint("LEFT", f.label, "LEFT", wide + 8, 0)
-    end
+    if r.tag then f.tag = Tag(f, r.tag, f.label) end
     if r.help then
         f.help = Words(f, 11, QUIET)
         f.help:SetPoint("TOPLEFT", TEXT_X, -36)
@@ -947,98 +962,61 @@ local function SectionRow(parent, y, r)
     return f, height
 end
 
---- The hidden players: its label and how many, its help, then a page of names, each with when and Unhide, and under
---- them Previous and Next where there are more than a page holds.
+--- The hidden players: its label and how many, under it what hiding does (or with nobody hidden how one hides
+--- someone), and on the right the button to the window that lists them (PublicBoard.lua).
 local function HiddenPlayersRow(parent, y, r)
     local height = GK.SettingsRowHeight(r)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(PAGE_W, height)
     f:SetPoint("TOPLEFT", 0, -y)
     f.label = Words(f, 13, GOLD)
-    f.label:SetPoint("TOPLEFT", TEXT_X, -12)
+    f.label:SetPoint("LEFT", f, "TOPLEFT", TEXT_X, -20)
     f.label:SetText(r.label)
     f.count = Words(f, 13, WHITE)
-    f.count:SetPoint("TOPLEFT", 222, -12)                 -- where a fact's value stands
-    -- under the label: what hiding does, or with nobody hidden how one hides someone
+    f.count:SetPoint("LEFT", f, "TOPLEFT", 222, -20)          -- where a fact's value stands
     f.help = Words(f, 11, QUIET)
-    f.help:SetPoint("TOPLEFT", TEXT_X, -30)
+    f.help:SetPoint("TOPLEFT", TEXT_X, -36)
     f.help:SetWidth(PAGE_W - 2 * TEXT_X)
-    f.page = 1
-    f.lines = {}
-    for i = 1, r.shown do
-        local line = CreateFrame("Frame", nil, f)
-        line:SetSize(PAGE_W, HIDDEN_LINE)
-        line:SetPoint("TOPLEFT", 0, -(HIDDEN_TOP + (i - 1) * HIDDEN_LINE))
-        if i % 2 == 1 then
-            local stripe = line:CreateTexture(nil, "BACKGROUND")
-            stripe:SetAllPoints()
-            stripe:SetColorTexture(1, 1, 1, 0.035)
-        end
-        line.name = Words(line, 13, WHITE)
-        line.name:SetPoint("LEFT", TEXT_X, 0)
-        line.name:SetWidth(240)
-        line.when = Words(line, 11, QUIET)
-        line.when:SetPoint("LEFT", 260, 0)
-        line.when:SetWidth(180)
-        line.unhide = CreateFrame("Button", nil, line, GK.BUTTON)
-        line.unhide:SetSize(90, 22)
-        line.unhide:SetPoint("RIGHT", -6, 0)
-        line.unhide:SetText("Unhide")
-        line.unhide:SetScript("OnClick", function(self)
-            if self.who then r.unhide(self.who, self.on) end
-            RefreshPage()
-        end)
-        f.lines[i] = line
-    end
-    f.where = Words(f, 11, QUIET)
-    f.where:SetPoint("BOTTOMLEFT", TEXT_X, 10)
-    f.next = CreateFrame("Button", nil, f, GK.BUTTON)
-    f.next:SetSize(80, 22)
-    f.next:SetPoint("BOTTOMRIGHT", -6, 4)
-    f.next:SetText("Next")
-    f.next:SetScript("OnClick", function()
-        f.page = f.page + 1
-        f:Refresh()
-    end)
-    f.prev = CreateFrame("Button", nil, f, GK.BUTTON)
-    f.prev:SetSize(80, 22)
-    f.prev:SetPoint("RIGHT", f.next, "LEFT", -6, 0)
-    f.prev:SetText("Previous")
-    f.prev:SetScript("OnClick", function()
-        f.page = f.page - 1
-        f:Refresh()
-    end)
+    f.manage = CreateFrame("Button", nil, f, GK.BUTTON)
+    f.manage:SetSize(190, 26)
+    f.manage:SetPoint("RIGHT", f, "TOPRIGHT", -6, -20)
+    f.manage:SetText(r.button)
+    f.manage:SetScript("OnClick", function() r.open() end)
     function f:Refresh()
-        local list = r.list()
-        local last = math.max(1, math.ceil(#list / r.shown))
-        self.page = math.max(1, math.min(self.page, last))   -- one unhidden off the last page: the page before it
-        self.count:SetText(#list > 0 and tostring(#list) or "")
-        self.help:SetText(#list > 0 and r.help or r.empty)
-        local from = (self.page - 1) * r.shown
-        for i, line in ipairs(self.lines) do
-            local h = list[from + i]
-            line:SetShown(h ~= nil)
-            line.unhide.who, line.unhide.on = h and h.who or nil, h and h.on or nil
-            if h then
-                line.name:SetText(h.on and ("Orders on " .. h.who) or h.who)
-                line.when:SetText(h.t > 0 and GK.Ago and ("Hidden " .. GK.Ago(h.t)) or "")
-            end
-        end
-        local paged = #list > r.shown
-        self.where:SetShown(paged)
-        self.prev:SetShown(paged)
-        self.next:SetShown(paged)
-        if paged then
-            self.where:SetText(("%d-%d of %d"):format(from + 1, math.min(from + r.shown, #list), #list))
-            self.prev:SetEnabled(self.page > 1)
-            self.next:SetEnabled(self.page < last)
-        end
+        local n = #r.list()
+        self.count:SetText(n > 0 and tostring(n) or "")
+        self.help:SetText(n > 0 and r.help or r.empty)
     end
     return f, height
 end
 
+--- The beta's warning: a thin amber frame, its BETA and its heading in the tag's amber, and what can go wrong in two
+--- lines under them.
+local function BetaRow(parent, y, r)
+    local height = GK.SettingsRowHeight(r)
+    local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    f:SetSize(PAGE_W - 4, height - 6)
+    f:SetPoint("TOPLEFT", 2, -(y + 2))
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    f:SetBackdropColor(TAG_INK[1], TAG_INK[2], TAG_INK[3], 0.08)
+    f:SetBackdropBorderColor(TAG_INK[1], TAG_INK[2], TAG_INK[3], 0.75)
+    f.tag = Tag(f, r.tag)
+    f.tag:SetPoint("TOPLEFT", TEXT_X, -7)
+    f.label = Words(f, 13, TAG_INK)
+    f.label:SetPoint("LEFT", f.tag, "RIGHT", 6, 0)
+    f.label:SetText(r.label)
+    f.text = Words(f, 11, { 0.85, 0.80, 0.71 })
+    f.text:SetPoint("TOPLEFT", TEXT_X, -25)
+    f.text:SetWidth(PAGE_W - 4 - 2 * TEXT_X)
+    f.text:SetWordWrap(true)
+    f.text:SetText(r.text)
+    function f:Refresh() end
+    return f, height
+end
+
 local ROW = { check = CheckRow, line = LineRow, columns = ColumnsRow, rule = RuleRow, head = SectionRow,
-    choice = ChoiceRow, fact = FactRow, note = NoteRow, pair = PairRow, hidden = HiddenPlayersRow }
+    choice = ChoiceRow, fact = FactRow, note = NoteRow, pair = PairRow, hidden = HiddenPlayersRow,
+    beta = BetaRow }
 
 --- A chapter's page, made the first time it is turned to: its rows under one another, every other one of
 --- a table's shaded.
@@ -1085,6 +1063,9 @@ local function Select(i)
     end
     local ch = chapters[current]
     pageTitle:SetText(ch.title)
+    pageTag.text:SetText(ch.tag or "")
+    pageTag:SetShown(ch.tag ~= nil)
+    if ch.tag then pageTag:Follow(pageTitle) end
     pageIntro:SetText(ch.intro)
     for n, page in pairs(pages) do page:SetShown(n == current) end
     if not pages[current] then BuildPage(current) end
@@ -1251,6 +1232,7 @@ local function BuildMenu()
         b.name = Words(b, 14, GOLD)
         b.name:SetPoint("LEFT", 18, 0)
         b.name:SetText(ch.name)
+        if ch.tag then b.tag = Tag(b, ch.tag, b.name) end          -- Public's BETA (2026-12-03)
         b:SetScript("OnClick", function()
             GK.Sound("IG_MAINMENU_OPTION_CHECKBOX_ON")
             Select(i)
@@ -1293,6 +1275,8 @@ local function Build()
     -- the chapter chosen, right of the line: its name, what it is about, and its settings
     pageTitle = Words(win, 20, GOLD)
     pageTitle:SetPoint("TOPLEFT", PAGE_X + 6, -40)
+    pageTag = Tag(win, "BETA")                -- by the title of a chapter with a tag (Select)
+    pageTag:Hide()
     pageIntro = Words(win, 12, QUIET)
     pageIntro:SetPoint("TOPLEFT", PAGE_X + 6, -66)
     pageIntro:SetWidth(PAGE_W - 12)
@@ -1302,7 +1286,7 @@ local function Build()
     host:SetPoint("TOPLEFT", PAGE_X, -PAGE_Y)
     BuildSearch()
 
-    win.chapters, win.pages, win.title = buttons, pages, pageTitle
+    win.chapters, win.pages, win.title, win.titleTag = buttons, pages, pageTitle, pageTag
     -- a setting changed from somewhere else (the minimap button's own menu): drawn again
     LIB.Listen("GRUDGEKEEPER_CHANGED", function() if win:IsShown() then RefreshPage() end end)
 end

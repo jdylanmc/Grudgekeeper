@@ -144,7 +144,8 @@ to this file.
     hiding rests on a GUID that stays the same, check (h), which holds for a player's own GUID (3.3). Built for the
     level (2026-12-02): your own client hides the sender; the guild-wide part comes in 1.17, with the seal (3.3).
 5.5 Hide this player drops everything from that player before it is read. It holds up to 200 names. Settings,
-    Public lists them, the one hidden last first, each with Unhide.
+    Public: Manage hidden players opens a window that lists them, the one hidden last first, each with Unhide,
+    and hides a player by the name typed into it (2026-12-03).
 5.6 Trust you earn is never sent. Your client remembers players whose claims matched what you or your guild saw:
     200 names, for 30 days.
 5.7 Hide this target hides every order on that player, whoever posted it, and its near warning, for you alone; your

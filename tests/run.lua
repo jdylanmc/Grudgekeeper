@@ -5063,7 +5063,7 @@ end)
 local function bootSettings()
     local GK = boot({ me = ME })
     _G.SOUNDKIT = { RAID_WARNING = 1, PVP_THROUGH_QUEUE = 2 }
-    assert(loadfile("UI/Options.lua"))("Grudgekeeper", GK)
+    W.loadFile("UI/Options.lua", GK)          -- through W, so a control can cut a rule out of it
     local chapters = GK.SettingsChapters()
     -- a check row with that key, or a dropdown's cell or a tick on a line with it
     local function Find(key)
@@ -5098,7 +5098,8 @@ test("settings: the Death Note targeting warning is marked BETA, and its help sa
     eq(row.help:sub(1, 9), "In beta. ", "the help begins with it")
     for _, ch in ipairs(chapters) do
         for _, r in ipairs(ch.rows) do
-            if r ~= row then eq(r.tag, nil, "no other row is tagged: " .. tostring(r.label)) end
+            -- but the Public page's beta warning, which carries its own (2026-12-03)
+            if r ~= row and r.kind ~= "beta" then eq(r.tag, nil, "no other row is tagged: " .. tostring(r.label)) end
         end
     end
 end)
@@ -5629,8 +5630,14 @@ test("settings: every help fits its line, every note and choice its two lines, e
                 local room = 570 - (r.child and 30 or 0) - 44           -- TickBox: its words from 40, to 4 short of its end
                 Fits(ch, r.label, r.label, 13, room, 1)
                 Fits(ch, r.label, r.help, 11, room, 1)
-            elseif r.kind == "line" or r.kind == "hidden" then
+            elseif r.kind == "line" then
                 Fits(ch, r.label, r.help, 11, 570 - 20, 1)
+            elseif r.kind == "hidden" then                                -- its help, or with nobody hidden how to hide
+                Fits(ch, r.label, r.help, 11, 570 - 20, 1)
+                Fits(ch, r.label, r.empty, 11, 570 - 20, 1)
+                Fits(ch, r.button, r.button, 13, 190 - 24, 1)             -- its button: 190 wide, its words inside
+            elseif r.kind == "beta" then                                  -- BetaRow: two lines in the frame, 4 narrower
+                Fits(ch, r.label, r.text, 11, 570 - 4 - 20, 2)
             elseif r.kind == "choice" then
                 Fits(ch, "a choice", r.says, 12, 570 - 280 - 10, 2)
             elseif r.kind == "pair" then                                  -- PairRow: the left box 276 wide, the right 290
@@ -6855,8 +6862,9 @@ end, {
     { "only ours", "    return Ours(base)", "    return true" },
 })
 
--- The Public page's list of them (rule 5.5): its row, what it lists, Unhide, and a search for it.
-test("settings: the Public page lists the hidden players with Unhide, and a search for hidden finds it", function()
+-- The Public page's row for them (rule 5.5): what it counts, its button to their window (PublicBoard.lua, the
+-- smoke test plays it), and a search for it. The list stood on the page until 2026-12-03.
+test("settings: the Public page counts the hidden players and opens their window, and a search for hidden finds it", function()
     local GK, chapters = bootSettings()
     local row, at
     for ci, ch in ipairs(chapters) do
@@ -6869,11 +6877,39 @@ test("settings: the Public page lists the hidden players with Unhide, and a sear
     eq(#row.list(), 0)
     GK.PublicHide(KARI)
     eq(row.list()[1].who, KARI)
-    row.unhide(KARI)
-    eq(GK.PublicHidden(KARI), false, "Unhide shows them again")
+    local opened = 0
+    GK.OpenHiddenPlayers = function() opened = opened + 1 end
+    row.open()
+    eq(opened, 1, "its button opens the window")
+    eq(row.button, "Manage hidden players", "the owner's words for it (2026-12-03)")
     local hit = GK.SearchSettings("hidden players", chapters)[1]
     assert(hit and hit.chapter == at[1] and hit.row == at[2], "a search finds the row")
 end)
+
+-- The beta said on the Public page (2026-12-03, mockup A): BETA by its name and the warning first, over the switch,
+-- and on no other page. Fails without it: no tag, no box.
+controlled("settings: the Public page says BETA by its name and warns first, over its switch, and no other page does", function()
+    local _, chapters = bootSettings()
+    local public
+    for _, ch in ipairs(chapters) do
+        if ch.name == "Public" then public = ch else
+            eq(ch.tag, nil, ch.name .. ": no tag")
+            for _, r in ipairs(ch.rows) do eq(r.kind == "beta", false, ch.name .. ": no beta box") end
+        end
+    end
+    eq(public.tag, "BETA")
+    local box = public.rows[1]
+    eq(box.kind, "beta", "the warning first")
+    eq(box.tag, "BETA")
+    eq(box.label, "Expect problems")
+    assert(box.text:find("can go missing", 1, true) and box.text:find("CurseForge", 1, true), box.text)
+    eq(public.rows[2].key, "publicBoard", "...and the switch under it")
+    eq(public.rows[2].help:find("beta", 1, true), nil, "the switch's help no longer says it: the box does")
+end, {
+    { "the chapter's tag", '        { group = "GENERAL", name = "Public", title = "Public board", tag = "BETA",',
+      '        { group = "GENERAL", name = "Public", title = "Public board",', "UI/Options.lua" },
+    { "the box", "            BetaBox(),", "", "UI/Options.lua" },
+})
 
 -- Its target near (rule 7.5): on the Public page, off to begin with, locked while the board is off.
 test("settings: the Public page's target near is off to begin with and locked while the board is off", function()

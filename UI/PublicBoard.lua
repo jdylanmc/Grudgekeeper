@@ -430,3 +430,154 @@ function GK.PublicScoreCard(who)
     d.buttons[1] = { "Hide " .. FirstName(who), function() GK.PublicHide(who) end }
     return d
 end
+
+-- ---------------------------------------------------------------------------
+-- Hidden players: the small window Settings' Public page opens
+-- ---------------------------------------------------------------------------
+-- "gjør listen til et nytt vindu. en knapp som er "manage hidden players" elns som åpner et lite vindu med liste som man
+-- kan legge til og fjerne folk fra listen" (the owner, 2026-12-03). The players you hid (rule 5.5) and the players whose
+-- orders you hid (rule 5.7), the one hidden last first, a page of them at a time, each with Unhide; and a name typed over
+-- them is hidden from here too, as Hide on their card would. The picker's frame, box and buttons (Pick.lua). In a block:
+-- its own names.
+do
+    local W, H = 360, 358
+    local ROWS, ROW_H, ROWS_TOP = 8, 26, 88
+    local INK, FADED = GK.INK, GK.FADED
+    local frame
+    local offset = 0                    -- the list's rows above the first shown
+
+    local function Ink(fs, colour, size) GK.Ink(fs, colour, GK.TEXT_FONT, size) end
+
+    --- A typed name as Hide would take it: nil for what is no name (GK.TypedName), for you, and for one hidden already.
+    local function Addable(text)
+        local key = GK.TypedName and GK.TypedName(text)
+        if not key or key == Me() or GK.PublicHidden(key) then return nil end
+        return key
+    end
+
+    local function Fill()
+        local f = frame
+        local list = GK.PublicHiddenList()
+        -- one unhidden off the last page: the page before it
+        offset = math.max(0, math.min(offset, (math.ceil(#list / ROWS) - 1) * ROWS))
+        for i, row in ipairs(f.rows) do
+            local h = list[offset + i]
+            row:SetShown(h ~= nil)
+            row.who, row.on = h and h.who or nil, h and h.on or nil
+            if h then
+                row.name:SetText(h.on and ("Orders on " .. GK.Show(h.who)) or GK.Show(h.who))
+                row.when:SetText(h.t > 0 and GK.Ago and ("Hidden " .. GK.Ago(h.t)) or "")
+            end
+        end
+        f.none:SetShown(#list == 0)
+        local paged = #list > ROWS
+        f.where:SetShown(paged)
+        f.prev:SetShown(paged)
+        f.next:SetShown(paged)
+        if paged then
+            f.where:SetText(("%d-%d of %d"):format(offset + 1, math.min(offset + ROWS, #list), #list))
+            f.prev:SetEnabled(offset > 0)
+            f.next:SetEnabled(offset + ROWS < #list)
+        end
+        f.hide:SetEnabled(Addable(f.box:GetText()) ~= nil)
+    end
+
+    local function Add()
+        local key = Addable(frame.box:GetText())
+        if not key then return end
+        GK.PublicHide(key, true)
+        frame.box:SetText("")
+        offset = 0                      -- where the one just hidden stands: first
+        GK.Changed()
+        Fill()
+    end
+
+    local function Build()
+        local f = GK.MakeFrameSheet("GrudgekeeperHiddenPlayers", W, H, "Hidden players")
+        f.help = f:CreateFontString(nil, "ARTWORK")
+        Ink(f.help, FADED, 11)
+        f.help:SetPoint("TOPLEFT", 20, -34)
+        f.help:SetWidth(W - 40)
+        f.help:SetJustifyH("LEFT")
+        f.help:SetText("You don't see their public orders or their score.")
+        f.box = GK.FrameBox(f, W - 48 - 92, 40, "First name and surname")
+        f.box:SetPoint("TOPLEFT", 26, -56)
+        f.box:HookScript("OnTextChanged", function() f.hide:SetEnabled(Addable(f.box:GetText()) ~= nil) end)
+        f.box:SetScript("OnEnterPressed", Add)
+        f.box:SetScript("OnEscapePressed", function() f:Hide() end)
+        f.hide = GK.FrameButton(f, "Hide", 84, Add)
+        f.hide:SetPoint("TOPRIGHT", -20, -55)
+        f.rows = {}
+        for i = 1, ROWS do
+            local row = CreateFrame("Frame", nil, f)
+            row:SetSize(W - 48, ROW_H)
+            row:SetPoint("TOPLEFT", 24, -(ROWS_TOP + (i - 1) * ROW_H))
+            if i % 2 == 1 then
+                local stripe = row:CreateTexture(nil, "BACKGROUND")
+                stripe:SetAllPoints()
+                GK.Paint(stripe, "blood", 0.07)
+            end
+            row.name = row:CreateFontString(nil, "ARTWORK")
+            Ink(row.name, INK, 12)
+            row.name:SetPoint("LEFT", 4, 0)
+            row.name:SetWidth(150)
+            row.name:SetJustifyH("LEFT")
+            row.name:SetWordWrap(false)
+            row.when = row:CreateFontString(nil, "ARTWORK")
+            Ink(row.when, FADED, 10)
+            row.when:SetPoint("LEFT", 158, 0)
+            row.when:SetWidth(96)
+            row.when:SetJustifyH("LEFT")
+            row.when:SetWordWrap(false)
+            -- a hidden target (on: "Hide this target" on a public order's card) comes back by its own Unhide
+            row.unhide = GK.FrameButton(row, "Unhide", 72, function()
+                if row.on then GK.PublicHideOrdersOn(row.who, false) else GK.PublicHide(row.who, false) end
+                GK.Changed()
+                Fill()
+            end)
+            row.unhide:SetPoint("RIGHT", 0, 0)
+            f.rows[i] = row
+        end
+        f.none = f:CreateFontString(nil, "ARTWORK")
+        Ink(f.none, FADED, 11)
+        f.none:SetPoint("TOPLEFT", 26, -(ROWS_TOP + 8))
+        f.none:SetWidth(W - 52)
+        f.none:SetJustifyH("LEFT")
+        f.none:SetSpacing(3)
+        f.none:SetText("Nobody hidden. Write a name above, or click Hide on a public order or leaderboard card.")
+        f.where = f:CreateFontString(nil, "ARTWORK")
+        Ink(f.where, FADED, 10)
+        f.where:SetPoint("TOPRIGHT", -24, -(ROWS_TOP + ROWS * ROW_H + 4))
+        f.prev = GK.FrameButton(f, "Previous", 80, function()
+            offset = offset - ROWS
+            Fill()
+        end)
+        f.prev:SetPoint("BOTTOMLEFT", 16, 14)
+        f.next = GK.FrameButton(f, "Next", 80, function()
+            offset = offset + ROWS
+            Fill()
+        end)
+        f.next:SetPoint("LEFT", f.prev, "RIGHT", 6, 0)
+        f.close = GK.FrameButton(f, CLOSE or "Close", 96, function() f:Hide() end)
+        f.close:SetPoint("BOTTOMRIGHT", -16, 14)
+        f:EnableMouseWheel(true)
+        f:SetScript("OnMouseWheel", function(_, delta)
+            offset = math.max(0, offset - delta * ROWS)
+            Fill()
+        end)
+        frame = f
+        -- hidden or shown again from a card while it is open
+        LIB.Listen("GRUDGEKEEPER_CHANGED", function() if f:IsShown() then Fill() end end)
+    end
+
+    --- Open the hidden players' window (Settings, Public: Manage hidden players), on its first page.
+    function GK.OpenHiddenPlayers()
+        if not frame then Build() end
+        offset = 0
+        frame.box:SetText("")
+        Fill()
+        GK.PlaceSheet(frame)
+        frame:Show()
+        frame:Raise()
+    end
+end
