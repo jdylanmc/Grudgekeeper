@@ -1074,6 +1074,8 @@ GK.LedgerPages = {
           links[#links + 1] = { text = "Done", on = v == "done", click = function() ordersPage.view = "done" end }
           return links
       end,
+      -- Rules at the tabs' right end, on Public (2026-12-05)
+      rules = function() return ordersPage.view == "public" end,
       -- under the list, so nobody takes Done for all there is; and under Public, that a stranger's claim is their word
       -- (rule 4.1: "You decide whether to pay", the design's line on the Public view, asked for on #47 by Daniel,
       -- 2026-12-01)
@@ -1119,6 +1121,7 @@ GK.LedgerPages = {
           end
           return links
       end,
+      rules = function() return LeaderView() == "public" end,           -- Rules at the tabs' right end (2026-12-05)
       -- Public says when it resets at its foot, after the line it stands under (rule 6.2)
       foot = function()
           if LeaderView() ~= "public" then return nil end
@@ -2202,6 +2205,13 @@ local function BuildList(page)
             if GK.LedgerPages[tab].views then selected[tab], pinned = nil, nil end
         end)
     end
+    -- Rules, at the right end of the tabs on a page with def.rules (the public board's views): a word like the tabs that
+    -- opens the board's rules and switches no view, so the page stays as it was (PublicBoard.lua, GK.OpenPublicRules)
+    page.rules = Link(function() end)
+    page.rules:Set("Rules", false)
+    page.rules.tip = "Who you can post on, the limits, and how paying works."
+    page.rules:SetScript("OnClick", function() if GK.OpenPublicRules then GK.OpenPublicRules() end end)
+    page.rules:Hide()
     page.tabRule = page:CreateTexture(nil, "BORDER")
     Paint(page.tabRule, "rule")
     page.tabRule:SetHeight(1)
@@ -3864,6 +3874,13 @@ Refresh = function()
         end
     end
     list.tabRule:SetShown(last ~= nil)
+    local rules = last ~= nil and def.rules ~= nil and def.rules() and true or false
+    list.rules:SetShown(rules)
+    if rules then
+        list.rules:Set("Rules", false)                 -- in the skin of the moment, as the tabs are
+        list.rules:ClearAllPoints()
+        list.rules:SetPoint("TOPRIGHT", list, "TOPRIGHT", -12, -TAB_INK_Y)
+    end
     local sortable, mineShown = def.sortable == true, MineShown(def)
     list.mine:SetShown(mineShown)
     if mineShown then
@@ -3914,7 +3931,7 @@ Refresh = function()
     end
     if action then list.add:Set(action) end
     PageTag(list, def.tag and GK.PublicActive and GK.PublicActive() and def.tag() or nil, action, linksEnd,
-        last ~= nil and not tailAtTop and not mineShown)
+        last ~= nil and not tailAtTop and not mineShown and not rules)
     list.nudge:SetShown(def.nudge ~= nil and def.nudge() and true or false)
     local sortKey = GK.SortKey(def)
     for i, b in ipairs(list.heads) do

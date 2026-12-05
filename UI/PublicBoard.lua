@@ -581,3 +581,53 @@ do
         frame:Raise()
     end
 end
+
+-- ---------------------------------------------------------------------------
+-- The rules
+-- ---------------------------------------------------------------------------
+-- What a player can and can't do on the board, and so why a post or a pledge is refused, in one sheet: Rules on Kill
+-- orders > Public, Leaderboard > Public and Settings > Public board. "ikke ting som gjør at folk kan ville prøve å
+-- jukse men info så de kan vite hvorfor de ikke kan legge ut en order osv" (the owner, 2026-12-05): no rate limit,
+-- claim cap or check a cheat could aim at. The numbers are PublicOrders.lua's own (GK.PUBLIC_RULES).
+local function Gold(copper) return ("%d gold"):format(math.floor(copper / 10000)) end
+local function Hours(s) return ("%d hours"):format(math.floor(s / 3600)) end
+local function Days(s) return ("%d days"):format(math.floor(s / GK.DAY)) end
+
+--- The rules as the notes' window draws a version's parts: { { head, { { lead, text }, ... } }, ... }.
+function GK.PublicRulesParts()
+    local R = GK.PUBLIC_RULES
+    return {
+        { "Posting", {
+            { "Who can be a target", ("Players who killed you or a guildmate in the last %s."):format(Days(R.grudgeFor)) },
+            { "Who can't", ("Guildmates, friends, players on your faction, and anyone more than %d levels below you.")
+                :format(R.levels) },
+            { "One order per target", "If someone already has an order on them, add your gold to theirs instead." },
+            { "How many", ("Up to %d orders at a time, and %d new ones a day."):format(R.open, R.perDay) },
+            { "Reward", ("Up to %s. An order lasts %s."):format(Gold(R.reward), Hours(R.lasts)) },
+            { "After a claim", ("Nobody can post an order on that player for %s."):format(Hours(R.pause)) },
+        } },
+        { "Adding gold", {
+            { "Backing an order", ("Up to %s from each player, and up to %d players on one order.")
+                :format(Gold(R.pledge), R.backers) },
+        } },
+        { "Claims and paying", {
+            { "Claiming", "Land the killing blow on the target to claim the order." },
+            { "Paying", "The poster and everyone who added gold pay the hunter by mail or trade. "
+                .. "Grudgekeeper never sends gold for you." },
+            { "Unpaid bounties", ("If you owe a bounty for %s and haven't paid or answered it, you can't post new "
+                .. "orders until you do."):format(Days(R.owedLock)) },
+            { "Refusing to pay", ("If you refuse to pay more than half of your bounties in the last %s (at least %d), "
+                .. "you can't post orders or add gold for a while."):format(Days(R.refuseFor), R.refuseMin) },
+        } },
+        { "Scores", {
+            { "Self-reported", "Each player reports their own score. Grudgekeeper hides scores that can't be true." },
+        } },
+    }
+end
+
+--- Open the public board's rules in the notes' window (Letters.lua, GK.ShowNotes).
+function GK.OpenPublicRules()
+    if not (GK.ShowNotes and GK.PUBLIC_RULES) then return end
+    return GK.ShowNotes("Public board rules", "How kill orders and scores work on the public board.",
+        { "", GK.PublicRulesParts() })
+end

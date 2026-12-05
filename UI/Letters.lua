@@ -487,6 +487,8 @@ local PATCH_NOTES = {
             { "Public leaderboard", "See this week's top players on your faction under Leaderboard > Public.",
               "Scores are self-reported." },
             { "Hide", "Hide a player or a target from their card, and they're gone from your public board." },
+            -- built after these notes were written: "ja, bygg det før release" (the owner, 2026-12-05)
+            { "Public board rules", "Press Rules on Kill orders > Public to see why an order can't go up." },
             -- rule 5.3, built after these notes were written; the line is the owner's go, 2026-12-02
             { "Level check", "Players who fake their level are hidden from your public board automatically." },
             { "Public target nearby", "Get a warning when a public kill order's target is nearby. Turn it on under Settings > Public board." },
@@ -606,15 +608,16 @@ local function NotesUnder(i)
     return t
 end
 
---- Open the patch notes of a version (none: the latest). Drawn anew each time, in the skin of the moment.
-function GK.OpenPatchNotes(version)
-    local p = PATCH_NOTES[version or PATCH_LATEST] or PATCH_NOTES[PATCH_LATEST]
+--- Draw a sheet in the notes' window: its head, the line under it, and p as PATCH_NOTES keeps a version (p[2] its
+--- parts, p[3] a button, p.thanks a thank you). Drawn anew each time, in the skin of the moment. The patch notes and
+--- the public board's rules (PublicBoard.lua, GK.OpenPublicRules) both: the rules run longer than a ledger card holds.
+local function ShowNotes(head, sub, p)
     if not notes then BuildNotes() end
     local f = notes
     GK.Ink(f.head, GK.INK, GK.TITLE_FONT, 24)
-    f.head:SetText("Patch notes")
+    f.head:SetText(head)
     GK.Ink(f.sub, GK.FADED, GK.TEXT_FONT, 11)
-    f.sub:SetText(("Version %s \194\183 %s"):format(version or PATCH_LATEST, p[1]))
+    f.sub:SetText(sub)
     local y, n, r = 0, 0, 0
     -- role: what a line is, for tools/smoke_grudgekeeper.py to read (head, lead, text, more)
     local function Put(fs, role, gap)
@@ -694,6 +697,13 @@ function GK.OpenPatchNotes(version)
     f:Show()
     f:Raise()
     return f
+end
+GK.ShowNotes = ShowNotes
+
+--- Open the patch notes of a version (none: the latest).
+function GK.OpenPatchNotes(version)
+    local p = PATCH_NOTES[version or PATCH_LATEST] or PATCH_NOTES[PATCH_LATEST]
+    return ShowNotes("Patch notes", ("Version %s \194\183 %s"):format(version or PATCH_LATEST, p[1]), p)
 end
 
 -- ---------------------------------------------------------------------------

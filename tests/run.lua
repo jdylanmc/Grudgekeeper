@@ -2952,7 +2952,7 @@ local function bootLedger()
     GK.Seen = function() return nil end                          -- Sightings.lua's: nobody in sight
     GK.FaceOf = function() return {} end
     for _, file in ipairs({ "UI/Profile.lua", "UI/Window.lua" }) do
-        assert(loadfile(W.dir .. file))("Grudgekeeper", GK)
+        W.loadFile(file, GK)                     -- through W, so a control can cut a rule out of it
     end
     GK.opened = {}
     GK.OpenWindow = function(page) GK.opened[#GK.opened + 1] = page end
@@ -5632,7 +5632,7 @@ test("settings: every help fits its line, every note and choice its two lines, e
                 Fits(ch, r.label, r.help, 11, room, 1)
             elseif r.kind == "line" then
                 Fits(ch, r.label, r.help, 11, 570 - 20, 1)
-            elseif r.kind == "hidden" then                                -- its help, or with nobody hidden how to hide
+            elseif r.kind == "hidden" or r.kind == "button" then          -- its help, or with nobody hidden how to hide
                 Fits(ch, r.label, r.help, 11, 570 - 20, 1)
                 Fits(ch, r.label, r.empty, 11, 570 - 20, 1)
                 Fits(ch, r.button, r.button, 13, 190 - 24, 1)             -- its button: 190 wide, its words inside
@@ -6928,6 +6928,30 @@ test("settings: the Public page counts the hidden players and opens their window
     assert(hit and hit.chapter == at[1] and hit.row == at[2], "a search finds the row")
 end)
 
+-- The rules on the Public page (2026-12-05): a row drawn as the hidden players' is, its button to the rules
+-- (PublicBoard.lua, GK.OpenPublicRules). Fails without it: the page had no way to them.
+controlled("settings: the Public page has Rules, its button opens them, and a search for rules finds it", function()
+    local GK, chapters = bootSettings()
+    local row, at
+    for ci, ch in ipairs(chapters) do
+        for ri, r in ipairs(ch.rows) do
+            if r.kind == "button" and r.label == "Rules" then row, at = r, { ci, ri, ch.name } end
+        end
+    end
+    assert(row, "no Rules on the settings")
+    eq(at[3], "Public", "on the Public page")
+    eq(row.button, "Read the rules")
+    local opened = 0
+    GK.OpenPublicRules = function() opened = opened + 1 end
+    row.open()
+    eq(opened, 1, "its button opens the rules")
+    local hit = GK.SearchSettings("rules", chapters)[1]
+    assert(hit and hit.chapter == at[1] and hit.row == at[2], "a search finds the row")
+end, {
+    { "the row", "            RulesRow(),", "", "UI/Options.lua" },
+    { "searched", ' or r.kind == "button") then', ") then", "UI/Options.lua" },
+})
+
 -- The beta said on the Public page (2026-12-03, mockup A): BETA by its name and the warning first, over the switch,
 -- and on no other page. Fails without it: no tag, no box.
 controlled("settings: the Public page says BETA by its name and warns first, over its switch, and no other page does", function()
@@ -7446,6 +7470,61 @@ local function boardPages(GK)
     W.loadFile("UI/PublicBoard.lua", GK)
     return GK
 end
+
+-- The public board's rules (2026-12-05: "info så de kan vite hvorfor de ikke kan legge ut en order", the owner): each
+-- number on the sheet is the rule's own, so a rule changed is a sheet changed. Fails without GK.PUBLIC_RULES: no
+-- sheet; with a number written into the words, the controls that change a rule pass.
+controlled("public board rules: the sheet tells the rules' own numbers, in the notes' window", function()
+    local GK = boardPages((boardOn()))
+    local shown
+    GK.ShowNotes = function(head, sub, p) shown = { head = head, sub = sub, p = p } end      -- Letters.lua's
+    GK.OpenPublicRules()
+    assert(shown, "the rules open")
+    eq(shown.head, "Public board rules")
+    local said, heads = {}, {}
+    for _, part in ipairs(shown.p[2]) do
+        heads[#heads + 1] = part[1]
+        for _, point in ipairs(part[2]) do said[point[1]] = point[2] end
+    end
+    eq(table.concat(heads, "|"), "Posting|Adding gold|Claims and paying|Scores")
+    eq(said["Who can be a target"], "Players who killed you or a guildmate in the last 7 days.")
+    eq(said["Who can't"], "Guildmates, friends, players on your faction, and anyone more than 10 levels below you.")
+    eq(said["How many"], "Up to 3 orders at a time, and 5 new ones a day.")
+    eq(said["Reward"], "Up to 50 gold. An order lasts 48 hours.")
+    eq(said["After a claim"], "Nobody can post an order on that player for 24 hours.")
+    eq(said["Backing an order"], "Up to 10 gold from each player, and up to 10 players on one order.")
+    eq(said["Unpaid bounties"], "If you owe a bounty for 3 days and haven't paid or answered it, you can't post new "
+        .. "orders until you do.")
+    eq(said["Refusing to pay"], "If you refuse to pay more than half of your bounties in the last 7 days (at least 3), "
+        .. "you can't post orders or add gold for a while.")
+end, {
+    { "the numbers", "GK.PUBLIC_RULES = {", "GK.PUBLIC_RULES_ = {", PO },
+    { "how many", "local MAX_OPEN_PER_POSTER = 3", "local MAX_OPEN_PER_POSTER = 4", PO },
+    { "the pause", "local PAUSE = 24 * 3600", "local PAUSE = 12 * 3600", PO },
+    { "a pledge", "local MAX_PLEDGE = 10 * 10000", "local MAX_PLEDGE = 5 * 10000", PO },
+    { "the refusals", "local REFUSE_MIN = 3", "local REFUSE_MIN = 4", PO },
+})
+
+-- Rules at the tabs' right end on the public board's two views, and on no other (2026-12-05). Fails without
+-- def.rules: the board's pages had no way to their rules.
+controlled("ledger: Rules on Kill orders > Public and Leaderboard > Public, and on no other view", function()
+    local GK = bootLedger()
+    GK.SetPublicBoard(true)
+    W.advance(1)
+    local function rules(name, view)
+        local def = page(GK, name)
+        def.setView(view)
+        return def.rules ~= nil and def.rules() or false
+    end
+    eq(rules("Kill orders", "public"), true)
+    eq(rules("Leaderboard", "public"), true)
+    for _, v in ipairs({ "guild", "mine", "done" }) do eq(rules("Kill orders", v), false, v) end
+    eq(rules("Leaderboard", "week"), false)
+    eq(rules("Leaderboard", "all"), false)
+end, {
+    { "Kill orders", '      rules = function() return ordersPage.view == "public" end,', "", "UI/Window.lua" },
+    { "Leaderboard", '      rules = function() return LeaderView() == "public" end,', "", "UI/Window.lua" },
+})
 
 -- A public order's card says how its poster has paid out this past week (rule 4.7, 2026-12-01), as this client heard
 -- it: a claim under a day old is not yet unpaid. Fails without it: the card had no such line.

@@ -289,6 +289,15 @@ local function HiddenRow()
         open = function() if GK.OpenHiddenPlayers then GK.OpenHiddenPlayers() end end }
 end
 
+--- The public board's rules (PublicBoard.lua, GK.OpenPublicRules): what you can post, add gold to and claim, so a
+--- refused post has its why ("info så de kan vite hvorfor de ikke kan legge ut en order", the owner, 2026-12-05). Drawn as
+--- the hidden players' row is, with no count.
+local function RulesRow()
+    return { kind = "button", label = "Rules", height = 56, button = "Read the rules",
+        help = "Who you can post on, the limits, and how paying works.",
+        open = function() if GK.OpenPublicRules then GK.OpenPublicRules() end end }
+end
+
 --- The Public page's warning, at its top: it is a beta, and what that can cost ("vi må være tydelige på at det er
 --- beta og at det kommer til å være problemer osv.", the owner, 2026-12-03; mockup A, the box, picked the same day).
 local function BetaBox()
@@ -508,6 +517,7 @@ function GK.SettingsChapters()
             Fact("Status", BoardSays),
             PublicNearRow(),
             HiddenRow(),
+            RulesRow(),
             Ruled(),
             -- "mye tekst som ikke gir mening? ... dårlig skrevet" (the owner, 2026-12-01): what goes out, then how
             -- the claims you won't pay too, since 2026-12-01 (rule 4.6): what goes out has to be all of it. So the level
@@ -651,7 +661,7 @@ function GK.SearchSettings(text, chapters)
                 hit(ci, ri, r.left.label, r.left)
                 hit(ci, ri, r.right.label, r.right)
             elseif r.label and r.label ~= "" and (r.kind == "check" or r.kind == "line" or r.kind == "fact"
-                    or r.kind == "hidden") then
+                    or r.kind == "hidden" or r.kind == "button") then
                 hit(ci, ri, r.label, r)
             end
         end
@@ -963,7 +973,8 @@ local function SectionRow(parent, y, r)
 end
 
 --- The hidden players: its label and how many, under it what hiding does (or with nobody hidden how one hides
---- someone), and on the right the button to the window that lists them (PublicBoard.lua).
+--- someone), and on the right the button to the window that lists them (PublicBoard.lua). A row with no list (the
+--- rules, kind "button") is the same with no count, and its help always.
 local function HiddenPlayersRow(parent, y, r)
     local height = GK.SettingsRowHeight(r)
     local f = CreateFrame("Frame", nil, parent)
@@ -983,9 +994,9 @@ local function HiddenPlayersRow(parent, y, r)
     f.manage:SetText(r.button)
     f.manage:SetScript("OnClick", function() r.open() end)
     function f:Refresh()
-        local n = #r.list()
+        local n = r.list and #r.list() or 0
         self.count:SetText(n > 0 and tostring(n) or "")
-        self.help:SetText(n > 0 and r.help or r.empty)
+        self.help:SetText((n > 0 or not r.list) and r.help or r.empty)
     end
     return f, height
 end
@@ -1016,7 +1027,7 @@ end
 
 local ROW = { check = CheckRow, line = LineRow, columns = ColumnsRow, rule = RuleRow, head = SectionRow,
     choice = ChoiceRow, fact = FactRow, note = NoteRow, pair = PairRow, hidden = HiddenPlayersRow,
-    beta = BetaRow }
+    button = HiddenPlayersRow, beta = BetaRow }
 
 --- A chapter's page, made the first time it is turned to: its rows under one another, every other one of
 --- a table's shaded.

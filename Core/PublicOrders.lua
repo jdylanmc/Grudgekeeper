@@ -63,6 +63,13 @@ local MAX_COUNTED, MAX_PAUSED = 300, 200
 local SAY_AGAIN, SAY_JITTER = 15 * 60, 3 * 60   -- rule 8.5: our own, said again
 local AFTER_JOIN = 60
 local PLEDGE_GAP = 5 * 60               -- a backer changes a pledge at most this often
+-- The numbers the Rules sheet tells players (UI/PublicBoard.lua, GK.OpenPublicRules), read from these rules so the
+-- sheet never says one the code does not keep: "en knapp som kan si mer om "rules" i public board? limitations osv?
+-- ikke ting som gjør at folk kan ville prøve å jukse men info så de kan vite hvorfor de ikke kan legge ut en order osv"
+-- (the owner, 2026-12-05). So no rate limit, claim cap or check a cheat could aim at is in it.
+GK.PUBLIC_RULES = { reward = MAX_REWARD, pledge = MAX_PLEDGE, backers = MAX_BACKERS, open = MAX_OPEN_PER_POSTER,
+    perDay = MAX_NEW_PER_DAY, levels = LEVEL_GAP, lasts = LASTS, pause = PAUSE, grudgeFor = GRUDGE_FOR,
+    owedLock = OWED_LOCK, refuseMin = REFUSE_MIN, refuseFor = KEEP_CLOSED }
 local WHYS = { c = true, g = true, k = true }
 -- An order only moves forward: open, then claimed, then paid; or open, then withdrawn or expired.
 local RANK = { o = 0, c = 1, p = 2, x = 2, e = 2 }
