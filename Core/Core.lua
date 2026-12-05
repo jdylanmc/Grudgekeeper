@@ -292,17 +292,17 @@ do
     local ORDERS_ONLY = All(GUILD, "off")
     ORDERS_ONLY.orderDone = "toast"
     GK.SEE = {
-        { id = "standard", name = "Standard", says = "Your big moments, the guild's biggest, and warnings.",
+        { id = "standard", name = "Standard", says = "Your big moments, your guild's biggest ones, and warnings.",
           rows = Rows(MINE_ON, GUILD_STANDARD, WARN_STANDARD) },
-        { id = "all", name = "Everything", says = "Every moment of yours and the guild's, every warning.",
+        { id = "all", name = "Everything", says = "Everything from you and your guild, and every warning.",
           rows = Rows(MINE_ON, All(GUILD, "toast"), All(WARN, "screen")) },
-        { id = "orders", name = "Kill orders", says = "Your moments. From the guild only kill orders fulfilled.",
+        { id = "orders", name = "Kill orders", says = "Your moments, and only completed kill orders from your guild.",
           rows = Rows(MINE_ON, ORDERS_ONLY, WARN_STANDARD) },
-        { id = "mine", name = "Only mine", says = "Your moments and warnings. Nothing from the guild.",
+        { id = "mine", name = "Only mine", says = "Your moments and warnings. Nothing from your guild.",
           rows = Rows(MINE_ON, All(GUILD, "off"), WARN_STANDARD) },
-        { id = "warn", name = "Warnings only", says = "Who is near and who joins your group. No splashes or toasts.",
+        { id = "warn", name = "Warnings only", says = "Only warnings about who's nearby or joins your group.",
           rows = Rows(All(MINE, "off"), All(GUILD, "off"), WARN_STANDARD) },
-        { id = "none", name = "Nothing on screen", says = "No splashes, toasts or warnings. Letters still come.",
+        { id = "none", name = "Nothing on screen", says = "No splashes, toasts or warnings. You still get letters.",
           rows = Rows(All(MINE, "off"), All(GUILD, "off"), All(WARN, "off")) },
     }
     local isGuild, isWarn = All(GUILD, true), All(WARN, true)

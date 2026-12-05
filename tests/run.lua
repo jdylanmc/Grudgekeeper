@@ -5177,8 +5177,8 @@ test("settings: the Public page's switch joins and leaves the board, Nothing loc
     eq(status.value(), "On")
     GK.db.mode = "private"
     eq(row.enabled(), false, "Nothing locks it")
-    eq(row.why(), "What you share is Nothing.")
-    eq(quick.value(), "Off while What you share is Nothing")
+    eq(row.why(), "Locked while What you share is set to Nothing.")
+    eq(quick.value(), "Off while What you share is set to Nothing")
     GK.db.mode = "normal"
     row.set(false)
     eq(GK.db.publicBoard, nil, "off is nil, the default")
@@ -5193,11 +5193,11 @@ test("settings: the Public page's note on what is shared names your level and cl
     local said
     for _, ch in ipairs(chapters) do
         for _, r in ipairs(ch.rows) do
-            if ch.name == "Public" and r.kind == "note" and r.text:find("Shared under your name", 1, true) then said = r.text end
+            if ch.name == "Public" and r.kind == "note" and r.text:find("Others see your name", 1, true) then said = r.text end
         end
     end
     assert(said, "the page says what is shared")
-    assert(said:find("your level", 1, true), "the level every message carries: " .. said)
+    assert(said:find("level", 1, true), "the level every message carries: " .. said)
     assert(said:find("class", 1, true), "the class on the leaderboard's row: " .. said)
 end)
 
@@ -5207,8 +5207,8 @@ test("settings: the automatic order reads as your own switch, with both its rule
     local _, _, Find = bootSettings()
     local row = Find("autoOrders")
     eq(row.label, "My deaths can post kill orders")
-    assert(row.help:find("you 3 times in half an hour", 1, true), row.help)
-    assert(row.help:find("3 of the guild in two hours", 1, true), row.help)
+    assert(row.help:find("you 3 times in 30 minutes", 1, true), row.help)
+    assert(row.help:find("3 guildmates in 2 hours", 1, true), row.help)
 end)
 
 test("settings: a check row keeps its setting, and does what else the change needs", function()
@@ -5326,7 +5326,7 @@ test("settings: yours splash, toast or off; a guildie's a toast or not, sprees a
     eq(seconds.text(), "7 seconds", "seven seconds until another is picked")
     local times = menuOf(seconds)
     eq(#times, 5)
-    eq(times[3][1], "7 seconds, a splash 3.5")
+    eq(times[3][1], "7 seconds (splash 3.5)")
     times[5][3]()
     eq(GK.db.announceTime, 15, "picked: the seconds, as a number")
     eq(seconds.text(), "15 seconds")
