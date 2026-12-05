@@ -361,7 +361,13 @@ function GK.PublicPost(t, reward, why)
     if not reward then return nil, "At most 50 gold." end
     if not WHYS[why] then return nil, "Pick why: camping, ganking or killed me." end
     local s, now, me = Store(), time(), Me()
+    -- The next id is kept per character, our orders on the account. With this character's file lost, or a different one
+    -- read (not seen: whether Forever's shifting realms move it), counting from 1 again overwrote our own order here, its
+    -- debts and claim with it, and every other board dropped the new one as old news (review of #47, 2026-12-05).
     local id = Int(GK.char.boardNextId, 1, 1e6) or 1
+    for _, held in pairs(s.orders) do
+        if held.poster == me and type(held.id) == "number" and held.id >= id then id = held.id + 1 end
+    end
     GK.char.boardNextId = id + 1
     local o = { poster = me, id = id, rev = 1, n = t.key, c = GK.ValidClass(t.c), rf = t.rf, sx = Int(t.sx, 2, 3),
         l = GK.ValidLevel(t.l), reward = reward, expires = now + LASTS, state = "o", why = why, side = Side(),

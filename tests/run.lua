@@ -7857,6 +7857,25 @@ end, {
     { "the other side", "        GK.PublicOtherSide(who)", "", PO },
 })
 
+-- The next id lives in the character's file and the orders in the account's. Fails without the count over what we
+-- hold: with the character's file gone, the second order took id 1 and put itself in the first one's place (review of
+-- #47, 2026-12-05).
+controlled("public orders: ours never take an id we hold already, even with the character's file gone", function()
+    local GK = boardOn()
+    GK.char.foes[GANK] = { k = 0, d = 1, hits = {}, last = time(), lastDeath = time() - 3600 }
+    GK.char.foes["Other Orc"] = { k = 0, d = 1, hits = {}, last = time(), lastDeath = time() - 3600 }
+    local first = assert(GK.PublicPost({ key = GANK, rf = "Orc", l = 52 }, 10000, "c"))
+    eq(first.id, 1)
+    GK.char.boardNextId = nil           -- this character's file lost, or another one read
+    local second = assert(GK.PublicPost({ key = "Other Orc", rf = "Orc", l = 52 }, 10000, "c"))
+    eq(second.id, 2, "the next after what we hold")
+    eq(held(GK, first.poster, 1), first, "the first is still ours, under its own id")
+    eq(first.n, GANK)
+    eq(GK.char.boardNextId, 3)
+end, {
+    { "what we hold", "held.id >= id then id = held.id + 1 end", "false then end", PO },
+})
+
 controlled("public orders: a target's name must look like a character's; letters past ASCII are letters", function()
     local GK = boardOn()
     for i, bad in ipairs({ "Gank-Master", "Pwn 1337", "a", "Three Word Name", "Orc_Name" }) do
