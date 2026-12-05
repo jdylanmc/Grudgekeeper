@@ -7145,6 +7145,24 @@ end, {
     { "the same target", "        if target ~= o.n then return end", "", PO },
 })
 
+-- Each W is capped at 48 hours from when it arrives, so a poster who said the order again with a later time kept it
+-- up for good. Fails without the min: an order with an hour left took the second W's 48 hours (review of #47,
+-- 2026-12-05).
+controlled("public orders: a newer W never makes an order last longer, only shorter", function()
+    local GK = boardOn()
+    local first = time() + 3600
+    W.hearBoard(KARI, order(GK, { expires = first }))
+    local o = held(GK, KARI, 1)
+    eq(o.expires, first)
+    W.hearBoard(KARI, order(GK, { rev = 2, expires = time() + 48 * 3600 }))
+    eq(o.rev, 2, "the rest of it is read")
+    eq(o.expires, first, "not one second longer")
+    W.hearBoard(KARI, order(GK, { rev = 3, expires = first - 600 }))
+    eq(o.expires, first - 600, "sooner is the poster's to say")
+end, {
+    { "never longer", "math.min(o.expires or expires, expires), why, now", "expires, why, now", PO },
+})
+
 controlled("public orders: never on you, the poster, a guildie, a friend or our side - and that poster muted", function()
     local GK = boardOn()
     W.LIB.roster["Edvard Guild-Realm"] = { rankIndex = 5 }

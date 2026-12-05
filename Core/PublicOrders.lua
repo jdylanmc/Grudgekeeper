@@ -462,7 +462,10 @@ local function OnOrder(who, f)
         -- the poster's word, but never backwards, never an older one, and never about someone else
         if rev <= o.rev or RANK[state] < RANK[o.state] or (RANK[state] == RANK[o.state] and state ~= o.state) then return end
         if target ~= o.n then return end
-        o.rev, o.reward, o.expires, o.why, o.heard = rev, reward, expires, why, now
+        -- An order never lasts longer than when we first heard it. Each W is capped at 48 hours from when it arrives,
+        -- so taking the newest expiry let a poster keep one up for good by saying it again with a later time (review
+        -- of #47, 2026-12-05). Our own client never moves it (GK.PublicPost sets it once).
+        o.rev, o.reward, o.expires, o.why, o.heard = rev, reward, math.min(o.expires or expires, expires), why, now
         if state ~= o.state then
             if state == "o" then o.state = state else Close(o, state, now) end
         end
