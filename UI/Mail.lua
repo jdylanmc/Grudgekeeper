@@ -41,12 +41,27 @@ local function Same(a, b)
     return type(a) == "string" and type(b) == "string" and GK.SameName(GK.Lower(a), GK.Lower(b))
 end
 
---- What we owe: the guild's bounties (GK.Owed) and the public board's claims (GK.PublicOwed), each { o, share, to }.
+--- When a debt began: a guild order's kill, or a public claim we heard.
+local function OwedSince(e)
+    if e.public then return e.o.owed and e.o.owed.t or 0 end
+    return e.o.doneAt or 0
+end
+
+--- What we owe: the guild's bounties (GK.Owed) and the public board's claims (GK.PublicOwed), each { o, share, to },
+--- the oldest first across both. Put one after the other, money given paid every guild debt before an older public one
+--- (review of #47, 2026-12-05). Each list keeps its own order where two began in the same second.
 local function AllOwed()
     local out = GK.Owed()
     if GK.PublicOwed then
         for _, e in ipairs(GK.PublicOwed()) do out[#out + 1] = e end
     end
+    local place = {}
+    for i, e in ipairs(out) do place[e] = i end
+    table.sort(out, function(a, b)
+        local ta, tb = OwedSince(a), OwedSince(b)
+        if ta ~= tb then return ta < tb end
+        return place[a] < place[b]
+    end)
     return out
 end
 

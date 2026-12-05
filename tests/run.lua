@@ -7412,6 +7412,28 @@ end, {
     { "heard longest ago", "if not oldest or at2 < oldest then", "if not oldest or at2 > oldest then" },
 })
 
+-- Money given to someone we owe pays the oldest debt first (Mail.lua, GK.GaveMoney), whichever board it is on. Fails
+-- without it: the guild's debt from an hour ago was paid ahead of the public one from three days ago, because the public
+-- ones were put after the guild's (review of #47, 2026-12-05). Guild.lua is not in this boot: its list is a stand-in.
+controlled("mail: money given pays the oldest debt first, the guild's or the public board's", function()
+    local GK = boot({ me = ME })
+    local paid = {}
+    local guild = { n = "Guild Orc", doneAt = time() - 3600 }
+    local public = { n = "Public Orc", owed = { t = time() - 3 * GK.DAY } }
+    GK.Owed = function() return guild.paid and {} or { { o = guild, share = 50000, to = EDVARD } } end
+    GK.PublicOwed = function() return public.paid and {} or { { o = public, share = 50000, to = EDVARD, public = true } } end
+    local function Paid(o) o.paid, paid[#paid + 1] = true, o.n end
+    GK.PayShare, GK.PublicPaid = Paid, Paid
+    W.loadFile("UI/Mail.lua", GK)
+    GK.GaveMoney(EDVARD, 50000)
+    eq(#paid, 1, "one share's worth")
+    eq(paid[1], "Public Orc", "the older debt, though it is the public board's")
+    GK.GaveMoney(EDVARD, 50000)
+    eq(paid[2], "Guild Orc", "then the next")
+end, {
+    { "oldest first", "        if ta ~= tb then return ta < tb end\n", "", "UI/Mail.lua" },
+})
+
 --- The public board's pages (UI/PublicBoard.lua) over a booted board, with stand-ins for what other UI files give it.
 local function boardPages(GK)
     GK.Ago = GK.Ago or function() return "3 days ago" end
