@@ -68,6 +68,7 @@ local stats = { sent = 0, throttled = 0, dropped = 0, tooLong = 0, failed = 0, h
 local queue, lastSent = {}, {}
 local sentAt = {}               -- GetTime() of what we sent this past hour, oldest first: at most SEND_HOUR
 local nextAt, pumping = 0, false
+local lockedOut = false        -- waiting on AddOnMessageLockdown, which the restrictions lifting ends early
 local senders, senderCount = {}, 0
 local minuteStart, minuteCount = -math.huge, 0
 local handlers = {}
@@ -406,6 +407,7 @@ function Pump()
     local m = queue[i]
     local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, m.text, "CHANNEL", tostring(id))
     if not ok then result = nil end
+    lockedOut = result == LOCKDOWN
     if ok and (result == nil or result == true or result == SUCCESS) then
         table.remove(queue, i)
         stats.sent = stats.sent + 1
@@ -432,8 +434,11 @@ function Pump()
     if #queue > 0 then Later(nextAt - now) end
 end
 
+-- Only a lockdown wait ends early: a throttle answer's 5 s and the 2 s between messages hold whatever the restrictions
+-- do, or every change sent the next message at once (review of #47, 2026-12-05).
 LIB.On("ADDON_RESTRICTION_STATE_CHANGED", function()
-    if #queue > 0 then
+    if #queue > 0 and lockedOut then
+        lockedOut = false
         nextAt = math.min(nextAt, GetTime())
         Pump()
     end

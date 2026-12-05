@@ -6713,6 +6713,31 @@ end, {
     { "holding", "elseif result == ADDON_THROTTLE or result == CHANNEL_THROTTLE then", "elseif false then" },
 })
 
+-- The restrictions lifting ends a lockdown wait early, and only that. Fails without it: a change of restrictions right
+-- after a throttle answer sent the message again at once, inside the 5 s it was told to wait (review of #47, 2026-12-05).
+controlled("public: the restrictions lifting ends a lockdown wait early, never a throttle wait", function()
+    local GK = boardOn()
+    local answer = 8
+    W.sendAnswer = function() return answer end
+    assert(GK.PublicSend("Z;1"))
+    answer = 0
+    W.LIB.fire("ADDON_RESTRICTION_STATE_CHANGED")
+    eq(#W.boardSent, 0, "a throttle answer's wait holds")
+    W.advance(5)
+    eq(#W.boardSent, 1, "and then it goes")
+    answer = 11
+    W.advance(2)
+    assert(GK.PublicSend("Z;2"))
+    eq(#W.boardSent, 1, "refused in the lockdown")
+    answer = 0
+    W.LIB.fire("ADDON_RESTRICTION_STATE_CHANGED")
+    eq(#W.boardSent, 2, "the lockdown over: at once, not 10 s later")
+    W.sendAnswer = nil
+end, {
+    { "only a lockdown", "    if #queue > 0 and lockedOut then", "    if #queue > 0 then" },
+    { "a lockdown ends early", "    if #queue > 0 and lockedOut then", "    if false then" },
+})
+
 controlled("public: a message longer than one send is refused, never split", function()
     local GK = boardOn()
     eq(GK.PublicSend("Z;" .. string.rep("x", 250)), false)
