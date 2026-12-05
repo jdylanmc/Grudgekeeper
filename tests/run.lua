@@ -6797,7 +6797,24 @@ controlled("public: our own echo is dropped before anything is read, by name and
     eq(GK.PublicStatus().stats.echo, 3)
 end, {
     { "our name", "    if IsMe(who) then", "    if false then" },
-    { "what we sent", "        if t == text then", "        if false then" },
+    { "what we sent", "            if t == text then", "            if false then" },
+})
+
+-- A G or D message names no sender in its fields, so two players at one level who back one order with the same gold
+-- send the same bytes as each other, and as us. Fails without the name check: Kari's pledge was counted as our echo
+-- and never reached its reader (review of #47, 2026-12-05).
+controlled("public: someone else who sends the very bytes we sent is heard, not taken for our echo", function()
+    local GK = boardOn()
+    local heard = {}
+    GK.OnPublic("Z", function(who) heard[#heard + 1] = who end)
+    assert(GK.PublicSend("Z;1;10g on order 7;60"))
+    W.hearBoard(KARI, W.boardSent[1].text)
+    W.hearBoard("Meyer Surname", W.boardSent[1].text)
+    eq(#heard, 1, "Kari's is heard; ours under our surname is not")
+    eq(heard[1], KARI)
+    eq(GK.PublicStatus().stats.echo, 1)
+end, {
+    { "only a name that could be ours", "    if GK.SameName(who, LIB.Me()) then", "    if true then" },
 })
 
 controlled("public: a hidden player is dropped before anything is read, and 200 names at most are kept", function()

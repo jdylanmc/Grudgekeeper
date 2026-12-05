@@ -692,10 +692,15 @@ function GK.PublicReceive(prefix, text, chatType, sender)
         stats.echo = stats.echo + 1
         return
     end
-    for _, t in ipairs(lastSent) do
-        if t == text then
-            stats.echo = stats.echo + 1
-            return
+    -- What we sent is ours only from a name that could be ours. Two backers at one level who put the same gold on
+    -- one order send the same bytes, and so do two who won't pay one hunter: matched by text alone, the second
+    -- one's message was taken for our echo and every board but theirs missed it (review of #47, 2026-12-05).
+    if GK.SameName(who, LIB.Me()) then
+        for _, t in ipairs(lastSent) do
+            if t == text then
+                stats.echo = stats.echo + 1
+                return
+            end
         end
     end
     if GK.PublicHidden(who) then
