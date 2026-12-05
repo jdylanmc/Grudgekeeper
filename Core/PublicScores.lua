@@ -113,6 +113,15 @@ local function Count(s, hidden)
     return n
 end
 
+--- Rows of our own characters, kept by KeepMine.
+local function Ours(s)
+    local n = 0
+    for _, r in pairs(s.rows) do
+        if r.mine and not r.hidden then n = n + 1 end
+    end
+    return n
+end
+
 -- ---------------------------------------------------------------------------
 -- Saying ours
 -- ---------------------------------------------------------------------------
@@ -122,7 +131,7 @@ local said = { text = nil, at = -math.huge }
 local function Hundredth(s)
     local list, me = {}, LIB.Me()
     for who, r in pairs(s.rows) do
-        if not r.hidden and who ~= me then list[#list + 1] = r.p end   -- not our own, kept by KeepMine
+        if not r.hidden and not r.mine and who ~= me then list[#list + 1] = r.p end   -- not our characters', kept by KeepMine
     end
     if #list < TOP then return nil end
     table.sort(list, function(a, b) return a > b end)
@@ -139,7 +148,7 @@ local function KeepMine(s, w, l, c, now)
     if not me then return end
     local r = s.rows[me]
     s.rows[me] = { l = l, c = c, p = w.p, k = w.k, a = w.a, d = w.d, t = now, t0 = r and r.t0 or now,
-        b = r and r.b or { p = w.p, k = w.k, a = w.a, d = w.d } }
+        b = r and r.b or { p = w.p, k = w.k, a = w.a, d = w.d }, mine = true }
 end
 
 --- Our row, when it changed and its time has come (rule 6.5); now: whatever the time, as after joining.
@@ -219,11 +228,13 @@ local function OnScore(who, f)
         for _, k in ipairs(NUMS) do r[k] = x[k] end
         return
     end
-    -- a new row: in place of a lower one once 100 are held, and never pushing out a higher (rule 6.5)
-    if Count(s, false) >= TOP then
+    -- a new row: in place of a lower one once 100 are held, and never pushing out a higher (rule 6.5). Our own
+    -- characters' rows (KeepMine) are on top of the hundred and never pushed out: a stranger with more points took the
+    -- place of an alt's row, and the alt was gone from its own board (review of #47, 2026-12-05).
+    if Count(s, false) - Ours(s) >= TOP then
         local low, lowKey
         for k, y in pairs(s.rows) do
-            if not y.hidden and (not low or y.p < low or (y.p == low and (y.t or 0) < (s.rows[lowKey].t or 0))) then
+            if not y.hidden and not y.mine and (not low or y.p < low or (y.p == low and (y.t or 0) < (s.rows[lowKey].t or 0))) then
                 low, lowKey = y.p, k
             end
         end

@@ -8387,7 +8387,7 @@ controlled("public leaderboard: 100 rows kept, and a new one only in place of a 
     eq(GK.PublicScore(nameOf("Peer", 1)), nil, "in the lowest one's place")
     eq(#GK.PublicScores(), 101)
 end, {
-    { "a hundred", "    if Count(s, false) >= TOP then", "    if false then", PS },
+    { "a hundred", "    if Count(s, false) - Ours(s) >= TOP then", "    if false then", PS },
     { "only a higher", "        if not lowKey or x.p <= low then return end", "        if not lowKey then return end", PS },
 })
 
@@ -8456,6 +8456,28 @@ end, {
     { "kept once it has gone", "        KeepMine(s, w, level, cls, t)", "", PS },
 })
 
+-- Our characters' rows are kept on top of the hundred (KeepMine). Fails without it: the hundredth stranger took the
+-- place of the alt's row, the lowest on the board, and the alt was gone from the account's board (review of #47,
+-- 2026-12-05).
+controlled("public leaderboard: a full board never pushes out our own characters' rows", function()
+    local A = scoresOn({ p = 7, k = 1 }, { me = "Kari-Realm" })
+    local alt = A.Lib.Me()
+    W.advance(63)
+    local saved = A.db
+    local M = scoresOn(nil, { me = "Edvard-Realm", db = saved })
+    for i = 1, 100 do W.hearBoard(nameOf("Peer", i), score(M, 100 + i, 30, 0, 0)) end
+    W.hearBoard("Peer High", score(M, 500, 60, 0, 0))
+    eq(M.PublicScore("Peer High").p, 500, "a higher one still taken in")
+    eq(M.PublicScore(nameOf("Peer", 1)), nil, "in the lowest stranger's place")
+    local r = M.PublicScore(alt)
+    if not r then error("the alt's row was pushed out", 0) end
+    eq(r.p, 7)
+    eq(#M.PublicScores(), 102, "a hundred strangers, the alt and us")
+end, {
+    { "on top of the hundred", "    if Count(s, false) - Ours(s) >= TOP then", "    if Count(s, false) >= TOP then", PS },
+    { "never pushed out", "            if not y.hidden and not y.mine and (not low", "            if not y.hidden and (not low", PS },
+})
+
 controlled("public leaderboard: our own kept row is not one of the hundred ours must beat", function()
     local GK = scoresOn({ p = 500, k = 60 })
     for i = 1, 99 do W.hearBoard(nameOf("Peer", i), score(GK, 1000 + i, 130, 0, 0)) end
@@ -8469,7 +8491,7 @@ controlled("public leaderboard: our own kept row is not one of the hundred ours 
     W.advance(16 * 60)
     eq(#sentScores(), 1, "after 15 minutes, not an hour: our own 500 is not the bar")
 end, {
-    { "not our own row", "        if not r.hidden and who ~= me then", "        if not r.hidden then", PS },
+    { "not our own row", "        if not r.hidden and not r.mine and who ~= me then", "        if not r.hidden then", PS },
 })
 
 say(("\n%d passed, %d failed"):format(passed, failed))
