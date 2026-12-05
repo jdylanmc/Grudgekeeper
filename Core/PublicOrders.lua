@@ -318,6 +318,10 @@ local function SayAll()
     again = false
 end
 
+-- NotForTheBoard's answer as the Post window says it, in the game's words (player-text: a guildmate, your faction)
+local NOT_FOR = { you = "That's you.", ["the poster"] = "That's you.", ["a guildie"] = "They are a guildmate.",
+    ["a friend"] = "They are on your friends list.", ["our side"] = "They are on your faction." }
+
 --- Can we post a public order on this player (t: { key, c, rf, sx, l })? true, or false and why in a player's words.
 function GK.PublicCanPost(t)
     local s = Store()
@@ -338,9 +342,11 @@ function GK.PublicCanPost(t)
         return false, ("You refused to pay %d of %d public bounties this past week: no new ones for now."):format(refused, owed)
     end
     local no = NotForTheBoard(key, me, t.rf)
-    if no then return false, "Not on the public board: " .. no .. "." end
-    if not KilledUsLately(key, now) then return false, "Only someone who killed you or your guild in the last 7 days." end
-    if Paused(s, key, now) then return false, "Someone got them for the board in the last 24 hours." end
+    if no then return false, NOT_FOR[no] or "They can't be on the public board." end
+    if not KilledUsLately(key, now) then
+        return false, "They haven't killed you or a guildmate in the last 7 days."
+    end
+    if Paused(s, key, now) then return false, "A public order on them was claimed in the last 24 hours." end
     if TooFarBelow(UnitLevel and UnitLevel("player"), t.l) then
         return false, "They are more than 10 levels below you."
     end
@@ -358,7 +364,7 @@ function GK.PublicPost(t, reward, why)
     local ok, whyNot = GK.PublicCanPost(t)
     if not ok then return nil, whyNot end
     reward = Int(reward, 0, MAX_REWARD)
-    if not reward then return nil, "At most 50 gold." end
+    if not reward then return nil, "Up to 50 gold." end
     if not WHYS[why] then return nil, "Pick why: camping, ganking or killed me." end
     local s, now, me = Store(), time(), Me()
     -- The next id is kept per character, our orders on the account. With this character's file lost, or a different one
@@ -400,8 +406,8 @@ function GK.PublicPledge(poster, id, copper)
     if not o or o.state ~= "o" then return false, "That order is not open." end
     if o.poster == me then return false, "It is your own order." end
     copper = Int(copper, 0, MAX_PLEDGE)
-    if not copper then return false, "At most 10 gold." end
-    if not o.pot[me] and copper > 0 and Count(o.pot) >= MAX_BACKERS then return false, "It has 10 backers." end
+    if not copper then return false, "Up to 10 gold from each player." end
+    if not o.pot[me] and copper > 0 and Count(o.pot) >= MAX_BACKERS then return false, "It already has 10 backers." end
     -- refused too much this past week (rule 4.8): no new gold, but a pledge can always be taken back
     local locked, refused, owed = Refuser(me)
     if locked and copper > 0 then

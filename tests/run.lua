@@ -7192,6 +7192,10 @@ controlled("public orders: never on you, the poster, a guildie, a friend or our 
     local GK = boardOn()
     W.LIB.roster["Edvard Guild-Realm"] = { rankIndex = 5 }
     GK.IsFriend = function(key) return key == NICE end
+    -- the Post window's words for each, in the game's (2026-12-05: "Not on the public board: a guildie." until then)
+    eq(select(2, GK.PublicCanPost({ key = "Edvard Guild", rf = "Orc", l = 52 })), "They are a guildmate.")
+    eq(select(2, GK.PublicCanPost({ key = NICE, rf = "Orc", l = 52 })), "They are on your friends list.")
+    eq(select(2, GK.PublicCanPost({ key = "Hugh Human", rf = "Human", l = 52 })), "They are on your faction.")
     W.hearBoard(KARI, order(GK, { id = 1, name = ME }))
     W.hearBoard(KARI, order(GK, { id = 2, name = KARI }))
     W.hearBoard(KARI, order(GK, { id = 3, name = "Edvard Guild" }))
@@ -7840,6 +7844,9 @@ controlled("public orders: the first claim closes the order and pauses the targe
     eq(o.hunter, EDVARD, "a later claim finds it closed")
     W.hearBoard("Peer Two", order(GK, { id = 9 }))
     eq(#GK.PublicOrdersOn(GANK), 0, "nobody posts them for a day")
+    GK.char.foes[GANK] = { k = 0, d = 1, hits = {}, last = time(), lastDeath = time() - 60 }
+    eq(select(2, GK.PublicCanPost({ key = GANK, rf = "Orc", l = 52 })),
+        "A public order on them was claimed in the last 24 hours.", "nor do we, and the Post window says why")
     W.advance(GK.DAY + 60)
     W.hearBoard("Peer Two", order(GK, { id = 9, expires = time() + 3600 }))
     eq(#GK.PublicOrdersOn(GANK), 1, "after it, they can")
@@ -7847,6 +7854,8 @@ end, {
     { "the poster", "    if who == o.poster then return end           -- a poster does not claim their own order", "", PO },
     { "the pause", "    Pause(s, o.n, now)                           -- nobody posts them for a day (rule 2.7)", "", PO },
     { "paused targets", "    if Paused(s, target, now) then return end", "", PO },
+    { "ours paused", '    if Paused(s, key, now) then return false, "A public order on them was claimed in the last 24 hours." end',
+      "", PO },
 })
 
 controlled("public orders: a hunter's claims count 3 an hour", function()
@@ -7942,7 +7951,7 @@ controlled("public orders: ours - only on one who killed us or the guild lately,
     local t = { key = GANK, c = "ROGUE", rf = "Orc", sx = 2, l = 52 }      -- within 10 of our 60 (rule 2.9)
     local ok, why = GK.PublicCanPost(t)
     eq(ok, false)
-    eq(why, "Only someone who killed you or your guild in the last 7 days.")
+    eq(why, "They haven't killed you or a guildmate in the last 7 days.")
     GK.char.foes[GANK] = { k = 0, d = 1, hits = {}, last = time(), lastDeath = time() - 3600 }
     assert(GK.PublicCanPost(t), "killed us an hour ago")
     local o = assert(GK.PublicPost(t, 200000, "c"))
