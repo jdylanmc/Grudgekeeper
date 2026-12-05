@@ -138,6 +138,10 @@ end
 function M.boot(opts)
     opts = opts or {}
     M.clock, M.timers, M.sent, M.printed, M.comm = 0, {}, {}, {}, {}
+    -- The same chances at every boot: the public board's rounds start a random 0-6 minutes late, and with the dice
+    -- carried over from the tests before, adding a test anywhere above moved a budget control's rounds until it no
+    -- longer saw its rule cut (2026-12-05).
+    math.randomseed(M.seed or 1)
     M.me = opts.me or "Meyer-Realm"
     M.inGuild = opts.inGuild ~= false
     M.guildKey = nil                -- tests set a name here, or false for "not known yet"
