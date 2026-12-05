@@ -355,9 +355,9 @@ local NEWS_WORDS = {
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.15.0") end },
     -- the public board's own version: "burde vi dele opp kanskje? .15 med fixes og .16 med public?" (the owner, 2026-12-01)
     ["1.16.0"] = { "Patch notes", {
-        "A new version of Grudgekeeper is here: the public board, where your grudges go beyond your guild.",
+        "Grudgekeeper has been updated with the public board: kill orders and a leaderboard for your whole faction.",
         "",
-        "The patch notes say what is new.",
+        "Open the patch notes to see what's new.",
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.16.0") end },
 }
 
@@ -479,27 +479,28 @@ local PATCH_NOTES = {
     -- (the thank you to snupy went to 1.15.0, which ships first: "putt takken i .15 kanskje", the owner, 2026-12-01)
     ["1.16.0"] = { "December 2026", {
         { "New", {
-            { "Public board (beta)", "Kill orders and a weekly leaderboard shared with your whole side, not only your guild.",
-              "Off until you turn it on in Settings, Public board. It never shows in chat." },
-            { "Public kill orders", "Pick Public when you post. Up to 50g from you and 10g from each backer, for 48 hours.",
-              "Only for someone who killed you or your guild in the past week. One order per player." },
-            { "Public leaderboard", "This week's top players on your side, under Leaderboard, Public.",
-              "Every number is the player's own word." },
-            { "Hide", "Hide a player, or every order on a target, from a public order's card." },
+            -- rewritten 2026-12-04 by the patch-notes skill: "ordleggingen for alle disse er ekstremt dårlig" (the owner)
+            { "Public board (beta)", "Share kill orders and a weekly leaderboard with your whole faction, not just your guild.",
+              "Off by default. Turn it on under Settings > Public board." },
+            { "Public kill orders", "Choose Public when you post a kill order, and your whole faction can hunt the target.",
+              "Only on someone who killed you or a guildmate in the last 7 days. Up to 50g, plus 10g from each backer." },
+            { "Public leaderboard", "See this week's top players on your faction under Leaderboard > Public.",
+              "Scores are self-reported." },
+            { "Hide", "Hide a player or a target from their card, and they're gone from your public board." },
             -- rule 5.3, built after these notes were written; the line is the owner's go, 2026-12-02
-            { "Level check", "The public board hides a player who lies about their level." },
-            { "Public target near", "A warning when a public order's target is close. Turn it on in Settings, Public board." },
+            { "Level check", "Players who fake their level are hidden from your public board automatically." },
+            { "Public target nearby", "Get a warning when a public kill order's target is nearby. Turn it on under Settings > Public board." },
         } },
         { "Changed", {
-            { "Ten seconds' grace", "Add your killer to the Death Note while you're still dead, and no horn blares in your ear. Warnings about someone you just added wait ten seconds." },
-            { "Feign Death", "A hunter's Feign Death no longer counts as a death." },
+            { "Death Note warnings", "No warning for the first 10 seconds after you add someone to your Death Note, so no horn while you're still dead." },
+            { "Feign Death", "A hunter's Feign Death no longer counts as a kill or a death." },
             -- dakristia's #51, merged into 1.16.0 after these notes were written
-            { "Done says when", "A kill order got while you were away now shows when it happened." },
+            { "Done tab", "Kill orders completed while you were offline now show the right time." },
         } },
         -- "litt informasjon om dette at det er en beta feature og at vi tester og går heller litt hardere ut på reglene
         -- enn for løst med en gang, så feedback ... kan de rapportere på curse" (the owner, 2026-12-01), in one plain line
         { "In beta", {
-            { "Strict to start", "The public board's rules start strict while we test. If something feels off, tell us on CurseForge." },
+            { "Strict rules at first", "The public board starts with strict rules while we test it. If something feels off, tell us on CurseForge." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }
