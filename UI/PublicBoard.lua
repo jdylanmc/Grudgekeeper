@@ -166,7 +166,7 @@ local function RichOrder(o, mine, d, facts)
     rich.kicker = mine and "Your public order" or "Public order"
     if claimed then
         rich.kicker = o.state == "p" and "Paid" or "Claimed"
-        rich.sub = "Got by " .. (o.hunter == me and "you" or GK.Show(o.hunter or "?"))
+        rich.sub = "Claimed by " .. (o.hunter == me and "you" or GK.Show(o.hunter or "?"))
     elseif o.state == "x" then
         rich.kicker = "Withdrawn"
     elseif o.state == "e" then
@@ -258,7 +258,7 @@ function GK.PublicCard(poster, id)
     elseif o.state == "c" or o.state == "p" then
         -- a claim is someone's word (rule 3.2); whether it is worth gold each payer decides (rule 4.1)
         local who = o.hunter == me and "You" or GK.Show(o.hunter or "?")
-        Say("Claim", ("%s %s, %s"):format(who, o.hunter == me and "got them" or "says they got them",
+        Say("Claim", ("%s %s, %s"):format(who, o.hunter == me and "killed them" or "says they killed them",
             GK.Ago(o.claim and o.claim.t or o.closedAt)))
         -- far under the target (rule 3.6, choice 14): in red, with the reason right there, and never taken as proof
         -- ("the claimer's level, the target's level, the gap, and where each level came from", Daniel, 2026-12-01)
@@ -402,7 +402,7 @@ function GK.PublicScoreCard(who)
     lines[#lines + 1] = ("Deaths: %d"):format(r.d)
     if r.t then lines[#lines + 1] = "Said: " .. GK.Ago(r.t) end
     -- rule 6.2: for fun; what is checked is only whether it could be true (rule 6.4, PublicScores.lua)
-    lines[#lines + 1] = "For fun: every number here is their own word."
+    lines[#lines + 1] = "Just for fun. Scores are self-reported."
     -- drawn as a guildie's record is on the ledger (Profile.lua): their place over the name, three numbers in tiles,
     -- the rest under them ("litt kjedelig design", the owner, 2026-12-01)
     local rank
@@ -422,7 +422,7 @@ function GK.PublicScoreCard(who)
     local owed, refused = 0, 0
     if GK.PublicPayerRecord then owed, refused = GK.PublicPayerRecord(who) end
     if owed > 0 then said[#said + 1] = { "Refused to pay", ("%d of %d owed"):format(refused, owed) } end
-    said[#said + 1] = { nil, "For fun: every number here is their own word." }
+    said[#said + 1] = { nil, "Just for fun. Scores are self-reported." }
     d.rich = { head = d.name, info = d.info, kicker = rank and ("#%d this week - public"):format(rank) or "Public",
         tiles = { { tostring(r.p), "Points", "this week" }, { tostring(r.k), "Kills", "this week" },
             { tostring(r.d), "Deaths", "this week" } },

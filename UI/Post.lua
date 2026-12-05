@@ -379,7 +379,7 @@ local function Build(parent)
     frame.side:SetSize(140, 22)
     frame.side:SetPoint("BOTTOMLEFT", 18, 14)
     local SIDE_SAYS = { guild = "Only your guild sees it.",
-        public = "Players on your side outside the guild see it, with your name." }
+        public = "Players on your faction can see it, with your name." }
     local function SideTab(word, value)
         local b = CreateFrame("Button", nil, frame.side)
         b:SetHeight(18)
@@ -557,7 +557,7 @@ local function PublicPlan(t)
         p.case, p.bounty, p.button = "new", "Bounty", "Post it"
         p.asksWhy = ok == true
         p.blocked = not ok and whyNot or nil
-        p.small = ok and "Runs 48 hours. Players on your side outside the guild see it, with your name. At most 50 gold."
+        p.small = ok and "Lasts 48 hours. Players on your faction can see it, with your name. Up to 50 gold."
             or whyNot
     end
     return p

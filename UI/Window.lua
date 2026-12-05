@@ -1005,10 +1005,10 @@ local function PublicPointsHelp()
     for _, v in pairs(GK.POINTS) do top = math.max(top, v) end
     local most = top + GK.REVENGE_BONUS + GK.AVENGE_BONUS
     return {
-        "Their own word",
-        "Every player on the public board says their own score this week. Nobody can see it is true.",
-        ("Grudgekeeper hides a row that could not be: more than %d points a kill or %d an assist, a number that goes "
-            .. "down, or one that grows faster than anyone plays."):format(most + GK.ORDER_BONUS, most - GK.ASSIST_LESS),
+        "Self-reported",
+        "Each player on the public board reports their own score for the week. Nobody can check it.",
+        ("Grudgekeeper hides scores that can't be true: more than %d points per kill or %d per assist, a number that "
+            .. "goes down, or one that grows faster than anyone can play."):format(most + GK.ORDER_BONUS, most - GK.ASSIST_LESS),
     }
 end
 
@@ -1123,7 +1123,7 @@ GK.LedgerPages = {
       foot = function()
           if LeaderView() ~= "public" then return nil end
           local reset = ResetText():gsub("^%-%s+r", "R")
-          return "For fun: every number here is the player's own word." .. (reset ~= "" and (" " .. reset .. ".") or "")
+          return "Just for fun. Scores are self-reported." .. (reset ~= "" and (" " .. reset .. ".") or "")
       end,
       -- the week alone resets ("fjern resets in 3 days fra all time", the owner, 2026-11-22)
       linksTail = function() return guildView == "week" and ResetText() or "" end },
@@ -3795,7 +3795,7 @@ end
 -- it nothing is public, and a player who never turns it on sees no new mark.
 local TAG_SAYS = {
     ["GUILD ONLY"] = "Only your guild sees what is on this page.",
-    PUBLIC = "Players on your side outside the guild see this, not only your guild.",
+    PUBLIC = "Players on your faction can see this, not just your guild.",
     ["ONLY YOU"] = "Nothing on this page is ever sent. Only you see it.",
 }
 
